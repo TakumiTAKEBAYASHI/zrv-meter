@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ElmSession, Obd } from '../js/elm.js';
 import { DemoTransport, demoLamps } from '../js/demo.js';
-import { LampProbe, STEPS, findChanges, parseFrames, report } from '../js/lamps.js';
+import { LampProbe, STEPS, findChanges, otherReplies, parseFrames, report } from '../js/lamps.js';
 
 test('途中で切れた行やエラー行を使わない', () => {
   const m = parseFrames('17C0000000001000005\r17C00000000010000\rBUFFER FULL\r17C0000000001000006<RX ERROR\r', 3);
@@ -49,4 +49,14 @@ test('デモのランプ: 減速中と停車中はブレーキ、左右のウイ
   assert.equal(demoLamps(30000).brake, true);
   assert.equal(demoLamps(12000).brake, false);
   for (let ms = 0; ms < 40000; ms += 500) assert.ok(!(demoLamps(ms).left && demoLamps(ms).right));
+});
+
+test('ユニットが「聞くだけ」に対応していないことを、結果から見分けられる', async () => {
+  assert.equal(otherReplies('?\r\n?\r\n', 3), '?×2');
+  assert.equal(otherReplies('17C0000000001000005\rSTOPPED\r17C00000\r', 3), 'STOPPED×1 途中で切れたデータ×1');
+  const probe = new LampProbe(new ElmSession(new DemoTransport({ latency: 1 })));
+  await probe.open();
+  const text = report(probe.seen, [], probe.notes);
+  assert.match(text, /ATCAF0: OK/);
+  assert.match(text, /ATMA\(11bit\): STOPPED/);
 });

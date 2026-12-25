@@ -35,6 +35,19 @@ export function parseFrames(text, idLength) {
   return all;
 }
 
+// 通信データ以外の応答（STOPPED、? など）を、種類ごとに数える
+export function otherReplies(text, idLength) {
+  const count = new Map();
+  for (const raw of text.split(/[\r\n]+/)) {
+    const line = raw.trim();
+    if (!line || parseFrames(line, idLength).size) continue;
+    // 途中で切れたデータの中身は残さない
+    const key = /^[0-9A-F ]{5,}$/.test(line) ? '途中で切れたデータ' : line.slice(0, 24);
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  return [...count].slice(0, 8).map(([k, n]) => `${k}×${n}`).join(' ') || '応答なし';
+}
+
 export function merge(...maps) {
   const out = new Map();
   for (const m of maps) for (const [id, list] of m) out.set(id, [...(out.get(id) ?? []), ...list]);
@@ -74,13 +87,18 @@ export class LampProbe {
 
   // 端子に信号が流れているかを確かめる。流れていれば true
   async open() {
-    await this.elm.command('ATCAF0');
-    await this.elm.command('ATCSM1'); // 受信の確認応答も返さない
+    // ユニットが命令に対応しているかを、あとで確かめられるように応答を残す
+    this.notes = [];
+    const setup = async (cmd) => { this.notes.push(`${cmd}: ${String(await this.elm.command(cmd)).trim().replace(/\s+/g, ' ').slice(0, 24) || '応答なし'}`); };
+    await setup('ATCAF0');
+    await setup('ATCSM1'); // 受信の確認応答も返さない
     this.seen = {};
     for (const [proto, len] of [['7', 8], ['6', 3]]) {
-      await this.elm.command(`ATSP${proto}`);
+      await setup(`ATSP${proto}`);
       await this.#all();
-      this.seen[len] = parseFrames(await this.elm.monitor(2500), len);
+      const text = await this.elm.monitor(2500);
+      this.seen[len] = parseFrames(text, len);
+      this.notes.push(`ATMA(${len === 3 ? 11 : 29}bit): ${otherReplies(text, len)}`);
     }
     return this.seen[3].size > 0 || this.seen[8].size > 0;
   }
@@ -103,9 +121,9 @@ export class LampProbe {
 }
 
 // 結果の文章。車台番号などが混ざらないよう、変化した信号の位置だけを書き出す
-export function report(seen, changes) {
+export function report(seen, changes, notes = []) {
   const ids = (m) => [...m].map(([id, l]) => `${id}(${l.length})`).join(' ') || 'なし';
-  const lines = ['--- ランプ信号の調査 ---', `11bit: ${ids(seen[3])}`, `29bit: ${ids(seen[8])}`];
+  const lines = ['--- ランプ信号の調査 ---', `11bit: ${ids(seen[3])}`, `29bit: ${ids(seen[8])}`, `ユニットの応答: ${notes.join(' / ')}`];
   for (const s of STEPS) {
     const list = changes.filter((c) => c.step === s.id).slice(0, 25);
     if (s.id === 'base' || s.id === 'after') continue;

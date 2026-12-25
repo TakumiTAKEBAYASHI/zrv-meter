@@ -304,7 +304,7 @@ async function probeLamps() {
     const flowing = await probe.open();
     alive();
     if (!flowing) {
-      lampResult = report(probe.seen, []);
+      lampResult = report(probe.seen, [], probe.notes);
       message = 'この端子には、ランプの信号は流れていませんでした。「結果をファイルに保存」か「結果をコピー」で送ってください。';
     } else {
       const records = {};
@@ -317,7 +317,7 @@ async function probeLamps() {
         alive();
       }
       const changes = findChanges(records);
-      lampResult = report(probe.seen, changes);
+      lampResult = report(probe.seen, changes, probe.notes);
       const hit = STEPS.filter((s) => changes.some((c) => c.step === s.id && c.only)).map((s) => s.name);
       message = `${hit.length ? `手がかりが見つかりました: ${hit.join('、')}` : '操作に合わせて変わる信号は見つかりませんでした'}。\n「結果をファイルに保存」か「結果をコピー」で送ってください。`;
     }
