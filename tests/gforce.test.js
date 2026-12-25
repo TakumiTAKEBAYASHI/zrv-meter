@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carG, restBias, upFromAngles } from '../js/gforce.js';
+import { BumpFilter, HeadingLearner, carG, restBias, upFromAngles } from '../js/gforce.js';
 
 // 車の座標（右, 前, 上）での端末の軸。tilt: 画面を上に向ける角度
 function phone(angle, tilt) {
@@ -49,4 +49,69 @@ test('ずれを差し引いても、重力の向きは変わらず、前0.3Gが�
   const zero = (a) => a.map((v, i) => v - bias[i]);
   const g = carG(zero(acc), zero(all), [0, 1, 0], 0, false);
   assert.ok(Math.abs(g.long - 0.3) < 1e-9 && Math.abs(g.lat) < 1e-9);
+});
+
+// 決まった並びの乱数（毎回同じ結果にする）
+const noise = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+
+// 斜め yaw 度に置いて走る。plan: [秒数, 前後G, 左右G]。速度は0.35秒ごと、0.25秒遅れ、1km/h刻み
+function drive(learner, yaw, plan, { rot = true, seed = 7 } = {}) {
+  const rnd = noise(seed), y = (yaw * Math.PI) / 180;
+  let t = 0, v = 40, nextSpeed = 0;
+  const past = [];
+  for (const [sec, long, lat] of plan) for (let end = t + sec * 1000; t < end; t += 16) {
+    v = Math.max(0, v + long * 9.81 * 3.6 * 0.016);
+    past.push(v);
+    const L = long + rnd() * 0.15, S = lat + rnd() * 0.15; // 路面の振動
+    const g = { lat: S * Math.cos(y) + L * Math.sin(y), long: L * Math.cos(y) - S * Math.sin(y) };
+    learner.motion(t, g, rot ? [rnd() * 30, lat * 60 + rnd() * 30, rnd() * 30] : null);
+    if (t >= nextSpeed) { nextSpeed += 350; learner.speed(t, Math.round(past[Math.max(0, past.length - 16)])); }
+  }
+}
+const deg = (r) => (r * 180) / Math.PI;
+const CITY = [[4, 0.15, 0], [5, 0, 0.25], [4, -0.2, 0], [3, 0, 0], [4, 0.2, 0.1], [5, 0, -0.3], [4, -0.15, 0], [4, 0.18, 0], [4, -0.2, 0]];
+
+for (const yaw of [-35, 0, 20, 45]) test(`斜め${yaw}度の置き方を、加速と減速から覚える`, () => {
+  for (const rot of [true, false]) {
+    const h = new HeadingLearner();
+    drive(h, yaw, CITY, { rot });
+    assert.ok(h.learned);
+    assert.ok(Math.abs(deg(h.yaw) - yaw) < (rot ? 4 : 10), `${rot} ${deg(h.yaw)}`);
+  }
+  const h = new HeadingLearner((yaw * Math.PI) / 180);
+  const y = h.yaw;
+  const g = h.toCar({ lat: 0.3 * Math.sin(y), long: 0.3 * Math.cos(y) });
+  assert.ok(Math.abs(g.long - 0.3) < 1e-9 && Math.abs(g.lat) < 1e-9);
+});
+
+test('一定速度やカーブだけでは向きを変えない', () => {
+  const h = new HeadingLearner(0.2);
+  drive(h, 30, [[10, 0, 0], [10, 0, 0.3], [10, 0, -0.3]]);
+  assert.equal(h.learned, false);
+  assert.equal(h.yaw, 0.2);
+});
+
+test('置き直したら覚え直す', () => {
+  const h = new HeadingLearner();
+  drive(h, 25, CITY);
+  h.reset();
+  drive(h, -20, CITY);
+  assert.ok(Math.abs(deg(h.yaw) + 20) < 4, String(deg(h.yaw)));
+});
+
+test('段差のガタつきで点が飛ばず、本当の加速には遅れすぎない', () => {
+  const f = new BumpFilter(), rnd = noise(3);
+  let peak = 0, oldPeak = 0, old = 0, reached = null;
+  for (let t = 0; t < 6000; t += 16) {
+    const bump = (t > 1000 && t < 1250) || (t > 2000 && t < 2080);
+    const jolt = bump ? Math.sin(t / 12) * 0.9 + 0.35 : rnd() * 0.04;
+    const long = (t > 4000 ? 0.4 : 0) + jolt;
+    const v = f.push(t, { lat: jolt * 0.5, long, vert: bump ? Math.cos(t / 12) : rnd() * 0.04 });
+    old += (long - old) * (1 - Math.exp(-16 / 180));
+    if (t < 4000) { peak = Math.max(peak, Math.abs(v.long)); oldPeak = Math.max(oldPeak, Math.abs(old)); }
+    else if (reached == null && v.long > 0.4 * 0.63) reached = t - 4000;
+  }
+  console.log(`段差での振れ: 前 ${oldPeak.toFixed(2)}G → 今 ${peak.toFixed(2)}G、加速への反応 ${reached}ms`);
+  assert.ok(peak < 0.12 && peak < oldPeak / 2, String(peak));
+  assert.ok(reached < 400, String(reached));
 });

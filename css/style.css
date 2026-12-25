@@ -18,7 +18,7 @@ button {
   background: var(--panel); color: var(--ink); font: inherit; touch-action: manipulation;
 }
 a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 600; text-decoration: none; }
-#version { margin-top: 12px; color: var(--ink2); font-size: 13px; }
+#version, #g-info { margin-top: 12px; color: var(--ink2); font-size: 13px; }
 button:disabled { opacity: .45; }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .primary { background: var(--ink); color: var(--bg); font-weight: 600; }

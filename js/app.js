@@ -89,6 +89,7 @@ function build() {
   }
 }
 
+let speedAt = 0;
 function draw() {
   const now = Date.now();
   const v = (pid) => poller?.get(pid, now) ?? null;
@@ -98,6 +99,10 @@ function draw() {
     const raw = obd ? METRICS[u.id].value(v, obd.supported) : null;
     u.draw(toDisplay(METRICS[u.id], raw), raw, info);
   }
+  // 新しい速度が届くたびに、Gメーターの向きの学習に使う
+  const speed = isDemo ? null : poller?.values.get(0x0d);
+  if (speed && speed.at !== speedAt) { speedAt = speed.at; sensor.speed(speed.at, speed.value); }
+  if (!$('diag').hidden) $('g-info').textContent = sensor.info();
   if (poller?.running && !busy) {
     if (poller.misses >= 5) status('error', '車両の応答なし');
     else status('live', `${isDemo ? 'デモ' : '接続中'}・毎秒${poller.rate.toFixed(1)}回`);
@@ -347,7 +352,7 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
-  $('info').textContent, ...scanResult, '', lampResult, '', logText(),
+  $('info').textContent, sensor.info(), ...scanResult, '', lampResult, '', logText(),
 ].join('\n');
 
 // 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする。
