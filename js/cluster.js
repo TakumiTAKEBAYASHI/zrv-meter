@@ -169,7 +169,7 @@ export function buildCluster(svg, g) {
       const r = Math.max(-1, Math.min(1, (raw ?? 0) / max));
       pos.style.transform = `scaleX(${Math.max(0, r)})`;
       neg.style.transform = `scaleX(${Math.max(0, -r)})`;
-      if (both) flow.textContent = raw == null ? '' : raw < -1 ? '充電中' : raw > 1 ? '放電中' : '';
+      if (both) flow.textContent = raw == null ? '' : raw < -1 ? '充電中' : '';
       else note.textContent = info.estimated ? '推定' : '';
     });
   };
