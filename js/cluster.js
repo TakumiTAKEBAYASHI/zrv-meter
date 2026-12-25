@@ -37,7 +37,8 @@ function tachPath(from, to, off = 0) {
 const setLength = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
 const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
 
-// g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始 }
+// g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始,
+//      calibrate: (say) => 0G合わせ。結果の文を返す }
 // lamps: () => 点灯中のランプ（car.js の set() に渡す形）
 export function buildCluster(svg, g, lampState) {
   const c = config.landscape;
@@ -198,15 +199,27 @@ export function buildCluster(svg, g, lampState) {
     .map(([x, y, cls]) => S('text', { x, y, class: `num ${cls}` }));
   const hint = S('text', { x: GX, y: GY + 7, class: 'small mid hint' });
   dial.append(...trail, ball, ...gText, S('text', { x: GX - GR - 40, y: GY + GR + 24, class: 'small' }, `${c.gMax}G`), hint);
-  dial.addEventListener('click', (e) => { if (g.state() === 'ask') { e.stopPropagation(); g.start(); } });
+  // 1回目のタップでセンサー開始、表示中のタップで 0G 合わせ
+  let notice = '';
+  dial.addEventListener('click', async (e) => {
+    if (!g.read()) {
+      if (g.state() === 'ask') { e.stopPropagation(); g.start(); }
+      return;
+    }
+    e.stopPropagation();
+    if (notice) return;
+    notice = await g.calibrate((text) => { notice = text; });
+    setTimeout(() => { notice = ''; }, 2000);
+  });
   add(dial);
   const HINTS = { ask: 'タップでG表示', wait: '準備中…', none: 'センサーなし', denied: '許可が必要です' };
   const points = [];
   let trailAt = 0;
   const drawG = (now) => {
     const v = g.read();
-    dial.classList.toggle('off', !v);
-    hint.textContent = v ? '' : HINTS[g.state()] ?? '';
+    dial.classList.toggle('off', !v || !!notice);
+    const message = notice || (v ? '' : HINTS[g.state()] ?? '');
+    if (hint.textContent !== message) hint.textContent = message;
     const parts = v ? [-v.long, v.long, v.lat, -v.lat] : [];
     gText.forEach((t, i) => {
       const text = v ? Math.max(0, parts[i]).toFixed(1) : '';

@@ -433,6 +433,16 @@ updates.push(...buildCluster($('cluster-svg'), {
   read: () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value),
   state: () => sensor.state,
   start: () => sensor.start(),
+  calibrate: async (say) => {
+    if (isDemo && poller) return 'デモでは不可';
+    const moving = () => poller?.get(0x0d) > 0;
+    if (moving()) return '停車中のみ';
+    say('調整中…');
+    const bias = await sensor.calibrate();
+    if (!bias || moving()) return '動いたため中止';
+    sensor.setBias(bias);
+    return '調整しました';
+  },
 // 実車のランプ信号はまだ読めるか分からないので、デモのときだけ点灯させる
 }, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {})));
 setInterval(draw, 100);

@@ -25,6 +25,22 @@ export function carG(acc, withGravity, refUp, screenAngle, ios) {
   return { lat: (sign * dot(acc, r)) / 9.81, long: (sign * dot(acc, f)) / 9.81 };
 }
 
+// 静止中に集めた加速度（m/s²）から、差し引くずれを求める。動いていたら null
+export function restBias(samples) {
+  if (samples.length < 15) return null;
+  const mean = [0, 1, 2].map((i) => samples.reduce((n, s) => n + s[i], 0) / samples.length);
+  const shake = Math.sqrt(samples.reduce((n, s) => n + s.reduce((m, v, i) => m + (v - mean[i]) ** 2, 0), 0) / samples.length);
+  return shake < 0.05 * 9.81 && Math.hypot(...mean) < 0.15 * 9.81 ? mean : null;
+}
+
+const STORE = 'zrv-g-bias';
+const loadBias = () => {
+  try {
+    const b = JSON.parse(localStorage.getItem(STORE));
+    return Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? b : [0, 0, 0];
+  } catch { return [0, 0, 0]; }
+};
+
 const TAU = 180; // ms。路面の振動をならす
 const vec = (v) => (v && v.x != null && v.y != null && v.z != null ? [v.x, v.y, v.z] : null);
 const angle = () => {
@@ -37,6 +53,8 @@ export class GSensor {
     this.state = 'DeviceMotionEvent' in window ? 'ask' : 'none'; // ask / wait / on / none
     this.value = null;
     this.refUp = null;
+    this.bias = loadBias(); // 端末座標なので、画面の向きを変えても使える
+    this.samples = null; // 調整中だけ配列
     this.ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
   }
 
@@ -57,10 +75,28 @@ export class GSensor {
     setTimeout(() => { if (this.state === 'wait') this.state = 'none'; }, 3000);
   }
 
+  // 静止中のずれを測る。動いていたら null。反映は setBias() で行う
+  async calibrate() {
+    if (this.state !== 'on' || this.samples) return null;
+    this.samples = [];
+    await new Promise((resolve) => { setTimeout(resolve, 1500); });
+    const bias = restBias(this.samples);
+    this.samples = null;
+    return bias;
+  }
+
+  setBias(bias) {
+    this.bias = bias;
+    this.value = null; // なまし途中の古い値を残さない
+    try { localStorage.setItem(STORE, JSON.stringify(bias)); } catch { /* 保存できなくても今回は使える */ }
+  }
+
   #motion(e) {
     const acc = vec(e.acceleration), all = vec(e.accelerationIncludingGravity);
     if (!acc || !all) return;
-    const g = carG(acc, all, this.refUp, angle(), this.ios);
+    this.samples?.push(acc);
+    const zero = (v) => v.map((n, i) => n - this.bias[i]);
+    const g = carG(zero(acc), zero(all), this.refUp, angle(), this.ios);
     if (!g) return;
     this.state = 'on';
     const now = performance.now();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carG, upFromAngles } from '../js/gforce.js';
+import { carG, restBias, upFromAngles } from '../js/gforce.js';
 
 // 車の座標（右, 前, 上）での端末の軸。tilt: 画面を上に向ける角度
 function phone(angle, tilt) {
@@ -31,4 +31,22 @@ test('角度から上向きを求める', () => {
   assert.ok(near(upFromAngles(0, 0), [0, 0, 1])); // 机に平置き
   assert.ok(near(upFromAngles(90, 0), [0, 1, 0])); // 縦に立てる
   assert.ok(near(upFromAngles(0, -90), [1, 0, 0])); // 横に立てる
+});
+
+test('静止中のずれを求める。揺れているとき、加速中、データ不足では null', () => {
+  const make = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const b = restBias(make(60, (i) => [0.3 + (i % 2 ? 0.05 : -0.05), -0.2, 0.1]));
+  assert.ok([0.3, -0.2, 0.1].every((v, i) => Math.abs(b[i] - v) < 1e-9));
+  assert.equal(restBias(make(60, (i) => [i % 2 ? 1.5 : -1.5, 0, 0])), null);
+  assert.equal(restBias(make(60, () => [0, 2, 0])), null);
+  assert.equal(restBias(make(5, () => [0, 0, 0])), null);
+});
+
+test('ずれを差し引いても、重力の向きは変わらず、前0.3Gが正しく出る', () => {
+  const bias = [0.2, 0.3, -0.4];
+  const acc = [0, 0, 0.3 * 9.81 * -1].map((v, i) => v + bias[i]);
+  const all = acc.map((v, i) => v + [0, 9.81, 0][i]);
+  const zero = (a) => a.map((v, i) => v - bias[i]);
+  const g = carG(zero(acc), zero(all), [0, 1, 0], 0, false);
+  assert.ok(Math.abs(g.long - 0.3) < 1e-9 && Math.abs(g.lat) < 1e-9);
 });
