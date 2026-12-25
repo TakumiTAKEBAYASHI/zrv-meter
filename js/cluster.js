@@ -195,14 +195,14 @@ export function buildCluster(svg) {
     });
   };
   const icon = (id, x, y, solid, line) => {
-    const g = S('g', { class: 'icon', role: 'img', 'aria-label': METRICS[id].label, transform: `translate(${x} ${y})` });
+    const g = S('g', { class: 'icon', role: 'img', 'aria-label': METRICS[id].label, transform: `translate(${x} ${y}) scale(.75)` });
     g.append(S('path', { d: solid, class: 'solid' }), S('path', { d: line, class: 'line' }));
     return g;
   };
   // 車のバッテリー（端子2つと −/＋）
-  const battery = icon('soc', 33, 332, 'M5,0H13V5H5ZM27,0H35V5H27Z', 'M3,6H37Q39,6 39,8V27Q39,29 37,29H3Q1,29 1,27V8Q1,6 3,6ZM6,17.5H15M25,17.5H34M29.5,13V22');
+  const battery = icon('soc', 35, 336, 'M5,0H13V5H5ZM27,0H35V5H27Z', 'M3,6H37Q39,6 39,8V27Q39,29 37,29H3Q1,29 1,27V8Q1,6 3,6ZM6,17.5H15M25,17.5H34M29.5,13V22');
   // 給油機
-  const pump = icon('fuelLevel', 936, 330, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
+  const pump = icon('fuelLevel', 942, 334, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
   side('soc', false, 'F', 'E', 0, 100, () => false, battery);
   side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, pump);
   return updates;
