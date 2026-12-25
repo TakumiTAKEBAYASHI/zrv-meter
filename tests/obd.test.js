@@ -134,3 +134,44 @@ test('応答なしの後も次のコマンドが使える', async () => {
   await assert.rejects(elm.command('ATE0', 20));
   assert.deepEqual(await elm.command('ATE0', 500), ['OK']);
 });
+
+test('実車ログ: 再接続で古い応答が溜まっていても、初期設定が正しく届く', async () => {
+  // リセット中のユニットは届いた命令を捨てる。設定が届かなければ、空白とエコーが付いたままになる
+  class Stale extends DemoTransport {
+    settings = new Set();
+    async write(text) {
+      const cmd = text.trim();
+      if (this.resetting) return;
+      if (cmd === 'ATZ') {
+        this.settings.clear();
+        this.resetting = true;
+        if (!this.sent) {
+          this.sent = true;
+          ['OK\r\r>', 'A070041E9\r18DAF10121000E0552555555\r\r>', 'AF101100A419A070041ED\r\r>', '101015410D000C0000\r\r>']
+            .forEach((old, i) => setTimeout(() => this.onData(old), 2 + i * 8));
+        }
+        setTimeout(() => { this.resetting = false; this.onData('\r\rELM327 v1.5\r\r>'); }, 80);
+        return;
+      }
+      this.settings.add(cmd);
+      return super.write(text);
+    }
+  }
+  const t = new Stale({ latency: 1 });
+  const obd = new Obd(new ElmSession(t));
+  await obd.init();
+  for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1', 'ATSP7']) assert.ok(t.settings.has(c), c);
+  assert.equal(obd.byEcu.size, 6);
+});
+
+test('リセットの命令が読み飛ばされても、もう一度送って始められる', async () => {
+  class Busy extends DemoTransport {
+    async write(text) {
+      if (text === 'ATZ\r' && !this.stopped) { this.stopped = true; setTimeout(() => this.onData('STOPPED\r\r>'), 1); return; }
+      return super.write(text);
+    }
+  }
+  const elm = new ElmSession(new Busy({ latency: 1 }));
+  assert.deepEqual(await elm.reset(60), ['ELM327 v1.5']);
+  assert.deepEqual(await elm.set('ATS0'), ['OK']);
+});

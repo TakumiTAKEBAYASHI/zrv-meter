@@ -140,7 +140,7 @@ async function startSession(t) {
     let ok = false;
     for (const c of t.candidates) {
       check();
-      try { await t.use(c); await session.command('ATZ', 5000); ok = true; break; } catch (e) { log(`候補を変更: ${e.message}`); }
+      try { await t.use(c); await session.reset(); ok = true; break; } catch (e) { log(`候補を変更: ${e.message}`); }
     }
     if (!ok) throw new Error('ユニットがコマンドに応答しません。診断ログを確認してください');
   }

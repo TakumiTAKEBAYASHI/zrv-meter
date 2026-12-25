@@ -24,6 +24,7 @@ export class ElmSession {
     const reply = this.buffer.slice(0, end);
     this.buffer = this.buffer.slice(end + 1);
     const p = this.pending;
+    if (p && !p.accept(reply)) { this.log(`（古い応答を読み捨て）${reply.trim().slice(0, 24)}`); this.#receive(''); return; }
     this.pending = null;
     p?.resolve(reply);
   }
@@ -36,12 +37,29 @@ export class ElmSession {
     return run;
   }
 
-  async #exchange(cmd, timeout) {
+  // ユニットを初期化する。切断前の古い応答が溜まっていることがあるので、名乗りが返るまで読み捨てる
+  async reset(timeout = 3000) {
+    const isBanner = (reply) => /ELM|OBD/i.test(reply);
+    const run = this.tail.then(() => this.#exchange('ATZ', timeout, isBanner)
+      .catch(() => this.#exchange('ATZ', timeout, isBanner))); // 処理中だと読み飛ばされるので、もう一度だけ送る
+    this.tail = run.catch(() => {});
+    return run;
+  }
+
+  // ユニットの設定。OKが返らなければ、残りの応答が落ち着くのを待ってもう一度だけ送る
+  async set(cmd) {
+    const lines = await this.command(cmd);
+    if (lines.includes('OK')) return lines;
+    await sleep(300);
+    return this.command(cmd);
+  }
+
+  async #exchange(cmd, timeout, accept = () => true) {
     this.buffer = '';
     const began = Date.now();
     let timer;
     const reply = new Promise((resolve, reject) => {
-      this.pending = { resolve };
+      this.pending = { resolve, accept };
       timer = setTimeout(() => {
         this.pending = null;
         reject(new Error(`応答なし: ${cmd}`));
@@ -123,8 +141,8 @@ export class Obd {
   }
 
   async init() {
-    await this.elm.command('ATZ', 6000);
-    for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1']) await this.elm.command(c);
+    await this.elm.reset();
+    for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1']) await this.elm.set(c);
     // Hondaに多い29bit CAN → 11bit CAN → 自動判定 の順
     for (const [proto, timeout] of [['7', 6000], ['6', 6000], ['0', 20000]]) {
       await this.elm.command(`ATSP${proto}`);
