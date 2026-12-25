@@ -93,6 +93,24 @@ export function buildCluster(svg) {
   const mode = S('text', { x: 925, y: 184, class: 'value end', 'font-size': 60 });
   const flow = S('text', { x: 925, y: 216, class: 'label end' });
   add(mode, flow);
+  // ---- シフトランプ（左右の外側から中央へ点灯） ----
+  const PAIRS = 6;
+  const lamps = S('g', { class: 'lamps' });
+  const pairs = Array.from({ length: PAIRS }, (_, i) => [-1, 1].map((side) => {
+    const lamp = S('circle', { cx: 500 + side * (22 + 44 * (PAIRS - 1 - i)), cy: 24, r: 8.5, class: `lamp${i < 2 ? '' : ' hot'}` });
+    lamps.append(lamp);
+    return lamp;
+  }));
+  add(lamps);
+  const { from, to } = c.shiftLamps;
+  const setLamps = (value) => {
+    pairs.forEach((pair, i) => {
+      const lit = value >= from + ((to - from) * i) / (PAIRS - 1);
+      for (const lamp of pair) lamp.classList.toggle('lit', lit);
+    });
+    lamps.classList.toggle('blink', value >= c.redFrom);
+  };
+
   // 受信は毎秒数回なので、間を補ってなめらかに動かす
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let target = 0, shown = 0, last = performance.now();
@@ -103,6 +121,7 @@ export function buildCluster(svg) {
       shown += (target - shown) * (still.matches ? 1 : 1 - Math.exp(-dt / 110));
       if (Math.abs(target - shown) < 0.0005) shown = target;
       setLength(fill, shown);
+      setLamps(shown * c.rpmMax);
       for (const { len, path } of glow) {
         path.style.strokeDashoffset = len - shown;
         path.style.opacity = shown > 0.002 ? '' : 0;

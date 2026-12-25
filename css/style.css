@@ -121,4 +121,12 @@ footer.quiet { display: none; }
 .power.neg { fill: var(--regen); }
 .side-fill { transition: stroke-dashoffset .15s linear; }
 .power { transition: transform .15s linear; }
+.lamp { fill: #1f1512; stroke: #3b2a24; stroke-width: 1.5; }
+.lamp.lit { fill: #ff8a3c; stroke: #ffb27d; }
+.lamp.hot.lit { fill: #ff4b3e; stroke: #ff8d84; }
+.lamps.blink { animation: blink .4s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+  .lamps.blink { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) { .fill, .power, .side-fill { transition: none; } }

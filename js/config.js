@@ -17,6 +17,8 @@ export const config = {
   landscape: {
     rpmMax: 7000,
     redFrom: 6000, // 赤く表示し始める回転数（見た目用。車の実際のレッドゾーンではない）
+    // シフトランプ: from で外側が点灯し始め、to で中央まで全部点灯、redFrom 以上で点滅
+    shiftLamps: { from: 3000, to: 5800 },
     hybridMax: 50, // kW
     engineMax: 110, // kW
     grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目
