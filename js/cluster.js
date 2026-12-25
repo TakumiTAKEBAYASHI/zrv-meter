@@ -91,7 +91,13 @@ export function buildCluster(svg, g) {
   on('speed', (d) => { speed.textContent = d.text; });
 
   // ---- 走行状態 ----
-  const mode = S('text', { x: 925, y: 184, class: 'value end', 'font-size': 60 });
+  // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
+  const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
+  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(789 127) scale(.15)' });
+  // 太さの違う薄い線を重ねて、にじむ光にする
+  for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
+  mode.append(S('path', { d: EV, class: 'body' }));
+  mode.style.display = 'none';
   const flow = S('text', { x: 925, y: 216, class: 'label end' });
   add(mode, flow);
   // ---- シフトランプ（左右の外側から中央へ点灯） ----
@@ -135,8 +141,7 @@ export function buildCluster(svg, g) {
   on('rpm', (d, raw) => {
     target = clamp((raw ?? 0) / c.rpmMax);
     rpm.textContent = d.text;
-    mode.textContent = raw == null ? '' : raw > 0 ? 'HV' : 'EV';
-    mode.classList.toggle('ev', raw === 0);
+    mode.style.display = raw === 0 ? '' : 'none';
   });
 
   // ---- 左側の出力（上: ハイブリッド、下: エンジン） ----

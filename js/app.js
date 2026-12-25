@@ -435,4 +435,6 @@ updates.push(...buildCluster($('cluster-svg'), {
   start: () => sensor.start(),
 }));
 setInterval(draw, 100);
+// 準備ができるまでのタップが無視されないよう、ここで初めて押せるようにする
+for (const id of ['connect', 'demo']) $(id).disabled = false;
 if (new URLSearchParams(location.search).has('demo')) $('demo').click();

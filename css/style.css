@@ -97,7 +97,9 @@ footer.quiet { display: none; }
 }
 #cluster-svg text { fill: var(--ink); }
 #cluster-svg .value { font-weight: 600; }
-#cluster-svg .ev { fill: var(--ev); }
+.ev-mark path { stroke-linejoin: round; }
+.ev-mark .body { fill: #a6f51e; stroke: #a6f51e; stroke-width: 10; }
+.ev-mark .halo { fill: none; stroke: #35c812; stroke-opacity: .065; }
 #cluster-svg .mid { text-anchor: middle; }
 #cluster-svg .end { text-anchor: end; }
 #cluster-svg .label { fill: var(--ink2); font-size: 22px; }
