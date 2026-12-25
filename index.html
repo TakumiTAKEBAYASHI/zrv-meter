@@ -55,7 +55,7 @@
 </footer>
 <script type="module">
 // 更新直後に新旧のファイルが混ざらないよう、毎回サーバーに最新か確認してから起動する
-const files = ['css/style.css', 'js/app.js', 'js/ble.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/elm.js', 'js/gforce.js', 'js/lamps.js', 'js/metrics.js', 'js/pids.js', 'js/poller.js'];
+const files = ['css/style.css', 'js/app.js', 'js/ble.js', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/elm.js', 'js/gforce.js', 'js/lamps.js', 'js/metrics.js', 'js/pids.js', 'js/poller.js'];
 const wait = new Promise((r) => setTimeout(r, 6000));
 const dates = await Promise.race([wait, Promise.all(files.map((f) =>
   fetch(f, { cache: 'no-cache' }).then(async (res) => { await res.blob(); return Date.parse(res.headers.get('last-modified')); }).catch(() => NaN)))]);
