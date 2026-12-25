@@ -4,6 +4,7 @@ import { PIDS } from './pids.js';
 const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49]);
 const FAST_TTL = 3000;
 const SLOW_TTL = 20000;
+export const ttl = (pid) => (FAST.has(pid) ? FAST_TTL : SLOW_TTL);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Poller {
@@ -24,7 +25,7 @@ export class Poller {
 
   get(pid, now = Date.now()) {
     const s = this.values.get(pid);
-    return s && now - s.at < (FAST.has(pid) ? FAST_TTL : SLOW_TTL) ? s.value : null;
+    return s && now - s.at < ttl(pid) ? s.value : null;
   }
 
   async cycle() {

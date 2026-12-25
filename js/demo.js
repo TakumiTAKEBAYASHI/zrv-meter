@@ -38,6 +38,22 @@ export function demoG(ms) {
   return { long: long * 1.6, lat: s > 16 && s < 30 ? 0.38 * Math.sin((s - 16) * 0.9) : 0 };
 }
 
+// デモ用のGPS。皇居のまわりのおおよその道を、デモの車速で進む
+const LOOP = [[35.6777, 139.7528], [35.6757, 139.757], [35.6785, 139.7603], [35.6822, 139.7617], [35.6862, 139.7622], [35.6898, 139.7607], [35.6904, 139.757], [35.6915, 139.7535], [35.6903, 139.7485], [35.6882, 139.7452], [35.6853, 139.7428], [35.682, 139.7436], [35.679, 139.7444], [35.6772, 139.7475]];
+const metres = (a, b) => Math.hypot(b[0] - a[0], (b[1] - a[1]) * 0.812) * 111320;
+export class DemoGps {
+  constructor() { this.t = 0; this.gone = 0; }
+  at(ms) {
+    for (; this.t < ms / 1000; this.t += 0.1) this.gone += demoCar(this.t).speed / 36;
+    let left = this.gone;
+    for (let i = 0; ; i = (i + 1) % LOOP.length) {
+      const a = LOOP[i], b = LOOP[(i + 1) % LOOP.length], d = metres(a, b);
+      if (left <= d) return { latitude: a[0] + ((b[0] - a[0]) * left) / d, longitude: a[1] + ((b[1] - a[1]) * left) / d, accuracy: 5 };
+      left -= d;
+    }
+  }
+}
+
 // デモ用のランプ。速度やカーブの動きに合わせてある
 export function demoLamps(ms) {
   const s = (ms / 1000) % 40;

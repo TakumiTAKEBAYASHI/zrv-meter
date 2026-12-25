@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101318">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>走行記録 - ZR-V Meter</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/car.css">
+<link rel="stylesheet" href="css/replay.css">
+</head>
+<body>
+<p id="message" role="alert"></p>
+<main id="list">
+  <h1>走行記録</h1>
+  <p>記録はこの端末のブラウザ内だけに保存されます。残したい記録は、開いて「保存」を押し、ファイルに残してください。</p>
+  <ul id="trips"></ul>
+  <p id="empty" hidden>まだ記録がありません。メーターの画面で「走行を記録」をオンにして接続すると、自動で記録します。</p>
+  <div class="row">
+    <label class="button">ファイルを開く<input id="file" type="file" accept="text/plain,.txt" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <a class="plain" href="./">メーターに戻る</a>
+  </div>
+</main>
+<main id="player" hidden>
+  <div id="stage">
+    <svg id="cluster-svg" viewBox="0 0 1000 480" role="img" aria-label="記録したメーター"></svg>
+    <div id="map">
+      <div id="map-view"></div>
+      <p id="no-gps" hidden>GPSの記録がありません</p>
+      <p id="now"></p>
+      <div id="zoom"><button id="zoom-in" aria-label="地図を拡大">＋</button><button id="zoom-out" aria-label="地図を縮小">−</button><button id="whole" aria-pressed="false">全体</button></div>
+      <p id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+    </div>
+  </div>
+  <div id="controls">
+    <button id="back">一覧</button>
+    <button id="play" class="primary">再生</button>
+    <input id="seek" type="range" min="0" max="0" step="100" value="0" aria-label="再生位置">
+    <span id="elapsed"></span>
+    <select id="rate" aria-label="再生の速さ"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option><option value="16">16倍</option></select>
+    <button id="save">保存</button>
+  </div>
+  <section id="save-panel" class="panel" hidden>
+    <p id="save-text" role="status"></p>
+    <div class="row">
+      <a id="save-link" class="button" target="_blank">別の方法で保存</a>
+      <button id="save-close">閉じる</button>
+    </div>
+  </section>
+</main>
+<script type="module">
+// 更新直後に新旧のファイルが混ざらないよう、毎回サーバーに最新か確認してから起動する
+const files = ['css/style.css', 'css/car.css', 'css/replay.css', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/share.js'];
+const wait = new Promise((r) => setTimeout(r, 6000));
+await Promise.race([wait, Promise.all(files.map((f) => fetch(f, { cache: 'no-cache' }).then((res) => res.blob()).catch(() => {})))]);
+for (const css of document.querySelectorAll('link[rel=stylesheet]')) {
+  const fresh = css.cloneNode();
+  fresh.onload = () => css.remove();
+  css.after(fresh);
+}
+import('./js/replay.js');
+</script>
+</body>
+</html>

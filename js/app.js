@@ -3,10 +3,12 @@ import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2 } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
-import { DemoTransport, demoG, demoLamps } from './demo.js';
+import { DemoGps, DemoTransport, demoG, demoLamps } from './demo.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
+import { LogStore, Recorder } from './recorder.js';
+import { shareFile } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -101,6 +103,7 @@ function draw() {
   // 新しい速度が届くたびに、Gメーターの向きの学習に使う
   const speed = isDemo ? null : poller?.values.get(0x0d);
   if (speed && speed.at !== speedAt) { speedAt = speed.at; sensor.speed(speed.at, speed.value); }
+  record(now);
   if (!$('diag').hidden) $('g-info').textContent = sensor.info();
   if (poller?.running && !busy) {
     if (poller.misses >= 5) status('error', '車両の応答なし');
@@ -120,6 +123,7 @@ function status(state, text) {
 function buttons() {
   $('connect').textContent = wanted ? '切断' : 'ユニットに接続';
   $('demo').hidden = wanted;
+  $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
   $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
 }
@@ -190,6 +194,7 @@ async function connect(next, demo) {
     keepAwake();
     busy = false;
     poll();
+    startRecording();
   } catch (e) {
     if (transport !== next) { next.close(); return; } // 途中で「切断」が押された
     busy = false;
@@ -232,6 +237,7 @@ async function recover(reason) {
 }
 
 function disconnect() {
+  stopRecording();
   wanted = false;
   busy = false;
   poller?.stop();
@@ -285,33 +291,64 @@ const resultText = () => [
   $('info').textContent, sensor.info(), ...scanResult, '', logText(),
 ].join('\n');
 
-// 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする。
-// 共有を呼んでも何も起きないブラウザがあるので、別の方法も必ず一緒に出す
-let saveUrl = '';
 function save() {
-  const name = `zrv-meter_${stamp()}.txt`;
-  const file = new File(['\uFEFF', resultText()], name, { type: 'text/plain' });
-  URL.revokeObjectURL(saveUrl);
-  saveUrl = URL.createObjectURL(file);
-  $('save-link').href = saveUrl;
-  $('save-link').download = name;
-  $('save-panel').hidden = false;
-  const other = '「別の方法で保存」か「結果をコピー」を使ってください。';
-  let able = false;
-  try { able = navigator.canShare?.({ files: [file] }) ?? false; } catch { /* 非対応 */ }
-  if (!able) {
-    $('save-text').textContent = `このブラウザは共有画面に対応していません。\n${other}`;
-    return;
-  }
-  $('save-text').textContent = `共有画面を開いています…\n出てこない場合は、${other}`;
-  navigator.share({ files: [file] }).then(
-    () => { $('save-text').textContent = '共有画面での操作が終わりました。'; },
-    (e) => {
-      if (e.name === 'AbortError') $('save-panel').hidden = true; // 共有画面を閉じただけ
-      else $('save-text').textContent = `共有画面を開けませんでした（${e.name}）。\n${other}`;
-    },
-  );
+  shareFile(new File(['\uFEFF', resultText()], `zrv-meter_${stamp()}.txt`, { type: 'text/plain' }),
+    { panel: $('save-panel'), text: $('save-text'), link: $('save-link') }, '「別の方法で保存」か「結果をコピー」を使ってください。');
 }
+
+// ---- 走行の記録 ----
+const REC = 'zrv-record';
+let recOn = false, watchId = null, demoGps = null, gpsProblem = '';
+try { recOn = localStorage.getItem(REC) === 'on'; } catch { /* 毎回オフから始まる */ }
+const recorder = new Recorder(new LogStore(), (e) => { $('message').textContent = `走行を記録できませんでした（${e?.message ?? '保存領域が使えません'}）`; });
+const GEO = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
+const gpsError = (e) => {
+  if (e.code !== 1) return; // 一時的に測れないだけなら、待てば戻る
+  gpsProblem = 'GPSなし';
+  $('message').textContent = '位置情報が許可されていないため、地図なしで記録します。iPhoneの設定で、このブラウザの位置情報を許可してください。';
+};
+function startRecording() {
+  if (!recOn || !poller || recorder.trip) return;
+  recorder.start({ supported: obd.supported, demo: isDemo });
+  gpsProblem = '';
+  if (isDemo) { demoGps = new DemoGps(); return; }
+  if (!navigator.geolocation) { gpsProblem = 'GPSなし'; return; }
+  watchId = navigator.geolocation.watchPosition((p) => { gpsProblem = ''; recorder.place(p.coords); }, gpsError, GEO);
+}
+function stopRecording() {
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  demoGps = null;
+  recorder.stop();
+}
+function record(now) {
+  const { trip } = recorder;
+  if (trip) {
+    if (demoGps && now - recorder.gpsAt >= 1000) recorder.place(demoGps.at(now - transport.start), now);
+    if (poller) recorder.tick(poller.values, readG(), now);
+  }
+  $('rec').hidden = !trip;
+  const text = !trip ? '' : gpsProblem || (now - recorder.gpsAt > 10000 ? 'GPS待ち' : '');
+  if ($('rec').lastChild.textContent !== text) $('rec').lastChild.textContent = text;
+}
+function showRecord() {
+  $('record').textContent = `走行を記録: ${recOn ? 'オン' : 'オフ'}`;
+  $('record').setAttribute('aria-pressed', recOn);
+}
+$('record').onclick = () => {
+  recOn = !recOn;
+  try { localStorage.setItem(REC, recOn ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+  showRecord();
+  $('message').textContent = '';
+  if (!recOn) { stopRecording(); return; }
+  navigator.storage?.persist?.().catch(() => {});
+  // 走り出してから聞かれないよう、位置情報の許可はここで済ませる
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(() => {}, gpsError, GEO);
+  else $('message').textContent = 'このブラウザは位置情報に対応していないため、地図なしで記録します。';
+  startRecording();
+};
+showRecord();
+for (const type of ['pagehide', 'visibilitychange']) window.addEventListener(type, () => { if (document.hidden || type === 'pagehide') recorder.flush(); }, true);
 
 async function copy() {
   const text = resultText();
@@ -364,8 +401,9 @@ $('cluster').onclick = () => {
 
 build();
 const sensor = new GSensor();
+const readG = () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value);
 updates.push(...buildCluster($('cluster-svg'), {
-  read: () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value),
+  read: readG,
   state: () => sensor.state,
   start: () => sensor.start(),
   calibrate: async (say) => {

@@ -225,7 +225,7 @@ export function buildCluster(svg, g, lampState) {
     setTimeout(() => { notice = ''; }, 2000);
   });
   add(dial);
-  const HINTS = { ask: 'タップでG表示', wait: '準備中…', none: 'センサーなし', denied: '許可が必要です' };
+  const HINTS = { ask: 'タップでG表示', wait: '準備中…', none: 'センサーなし', denied: '許可が必要です', norecord: 'Gの記録なし' };
   const points = [];
   let trailAt = 0;
   const drawG = (now) => {

@@ -1,0 +1,51 @@
+/* 走行記録の一覧と再生 */
+#list { flex: 1; padding: 12px 0; }
+#list h1 { font-size: 20px; margin-bottom: 8px; }
+#list p { color: var(--ink2); font-size: 14px; }
+#trips { list-style: none; padding: 0; margin: 14px 0; }
+#trips li { display: flex; gap: 8px; margin-bottom: 8px; }
+.trip { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 10px 14px; text-align: left; }
+.trip span { color: var(--ink2); font-size: 14px; }
+.remove { color: var(--ink2); }
+label.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--panel); }
+label.button:focus-within { outline: 2px solid var(--ink); }
+a.plain { color: var(--ink); display: inline-flex; align-items: center; min-height: 44px; }
+
+body:has(#player:not([hidden])) { background: #050506; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+#player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#stage #cluster-svg { position: static; width: 100%; aspect-ratio: 1000 / 480; flex: none; }
+#map { position: relative; flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; background: #dcdcd8; }
+#map-view { position: absolute; inset: 0; }
+.tiles-layer { position: absolute; inset: 0; }
+.tiles-layer img { position: absolute; left: 0; top: 0; opacity: 0; }
+.tiles-layer img.ready { opacity: 1; }
+.route { position: absolute; inset: 0; width: 100%; height: 100%; }
+.route path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.route .whole { stroke: #5b6472; stroke-width: 5; stroke-opacity: .55; }
+.route .past { stroke: #e0231c; stroke-width: 5; }
+.route .here { fill: #e0231c; stroke: #fff; stroke-width: 3; paint-order: stroke; }
+.route .here.lost { fill: #8a94a3; }
+#now { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 7px; background: rgb(16 19 24 / .85); font-size: 14px; }
+#credit { position: absolute; right: 0; bottom: 0; padding: 1px 6px; background: rgb(255 255 255 / .85); color: #222; font-size: 11px; }
+#credit a { color: #0b57a4; }
+#zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+#zoom button { min-width: 44px; padding: 0 8px; background: rgb(16 19 24 / .85); font-size: 14px; }
+#zoom button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#no-gps { position: absolute; inset: 0; display: grid; place-items: center; background: var(--panel); color: var(--ink2); }
+#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; }
+#controls button { padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#play { min-width: 84px; }
+#seek { flex: 1 1 calc(100% - 118px); order: -2; min-width: 80px; height: 32px; accent-color: #ff4a3d; }
+#elapsed { order: -1; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+select { min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
+#save { margin-left: auto; }
+#player #save-panel { position: fixed; z-index: 2; left: 16px; right: 16px; bottom: 60px; margin: 0; box-shadow: 0 4px 24px #000; }
+@media (min-aspect-ratio: 4/3) {
+  #stage { flex-direction: row; align-items: stretch; gap: 10px; padding-top: 6px; }
+  #stage #cluster-svg { flex: 1.75; width: 0; height: 100%; aspect-ratio: auto; }
+  #controls { flex-wrap: nowrap; }
+  #seek { flex: 1; order: 0; }
+  #elapsed { order: 0; }
+  #save { margin-left: 0; }
+}
