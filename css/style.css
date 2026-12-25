@@ -57,9 +57,9 @@ nav button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shado
 
 #diag { flex: 1; padding: 12px 0; }
 .panel { margin: 12px 0; padding: 14px; border-radius: 10px; background: var(--panel); }
-#lamp-text, #save-text { font-size: 17px; white-space: pre-line; }
+#save-text { font-size: 17px; white-space: pre-line; }
 .panel .row { margin-bottom: 0; }
-#lamp-stop, #save-close { background: var(--track); }
+#save-close { background: var(--track); }
 #diag h2 { margin: 20px 0 8px; font-size: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -149,7 +149,7 @@ footer.quiet { display: none; }
   .lamps.blink { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { .fill, .power, .side-fill { transition: none; } }
-.center { cursor: pointer; }
+.center.switch { cursor: pointer; }
 .center > g { transition: opacity .2s; }
 .center > .away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; }
 .turn { fill: #2fe06a; stroke: #2fe06a; stroke-width: 3; stroke-linejoin: round; visibility: hidden; }

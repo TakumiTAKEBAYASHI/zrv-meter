@@ -5,7 +5,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取りのみ）。
 // ATで始まるものはユニット自身の設定で、車には送られない
-const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATCAF0|ATCSM1|ATC[MF]000|ATCRA[0-9A-F]{3}|ATSH(7DF|7E[0-7]|DB33F1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
+const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 
 export class ElmSession {
   constructor(transport, log = () => {}) {
@@ -34,35 +34,6 @@ export class ElmSession {
     const run = this.tail.then(() => this.#exchange(cmd, timeout));
     this.tail = run.catch(() => {});
     return run;
-  }
-
-  // 流れている通信を ms の間だけ聞く。車には何も送らない
-  monitor(ms) {
-    const run = this.tail.then(() => this.#listen(ms));
-    this.tail = run.catch(() => {});
-    return run;
-  }
-
-  async #listen(ms) {
-    const until = Date.now() + ms;
-    let out = '';
-    while (Date.now() < until) {
-      const began = Date.now();
-      this.buffer = '';
-      const ended = new Promise((resolve) => { this.pending = { resolve }; });
-      await this.transport.write('ATMA\r');
-      // バッファがあふれると途中で終わるので、時間まで聞き直す
-      let text = await Promise.race([ended, sleep(until - Date.now()).then(() => null)]);
-      if (text === null) {
-        await this.transport.write(' '); // 1文字送ると止まる
-        text = await Promise.race([ended, sleep(2000).then(() => null)]);
-        if (text === null) { this.pending = null; throw new Error('受信を止められませんでした'); }
-      }
-      out += `${text}\n`;
-      if (Date.now() - began < 50) await sleep(50);
-    }
-    this.log(`> ATMA (${ms}ms) ${out.split(/[\r\n]+/).filter(Boolean).length}行`);
-    return out;
   }
 
   async #exchange(cmd, timeout) {

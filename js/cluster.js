@@ -104,9 +104,9 @@ export function buildCluster(svg, g, lampState) {
   add(mode);
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
   const carBox = S('svg', { x: 350, y: 322, width: 300, height: 158, 'aria-label': '車のランプ' });
-  const car = buildCar(carBox);
+  const car = c.showCar ? buildCar(carBox) : null;
   // ウインカーの矢印（シフトランプの両脇）。車のアイコンと同時に点滅する
-  const arrows = [['left', 190, 1], ['right', 810, -1]].map(([side, x, flip]) => {
+  const arrows = (car ? [['left', 190, 1], ['right', 810, -1]] : []).map(([side, x, flip]) => {
     const arrow = S('path', { d: 'M-24,0L-2,-19V-8H22V8H-2V19Z', transform: `translate(${x} 25) scale(${flip} 1)`, class: 'turn', role: 'img', 'aria-label': side === 'left' ? '左ウインカー' : '右ウインカー' });
     add(arrow);
     return { side, arrow };
@@ -114,6 +114,7 @@ export function buildCluster(svg, g, lampState) {
   let carOn = false; // 中央に車を出しているか
   let carShown = '';
   const drawCar = () => {
+    if (!car) return;
     const on = lampState();
     const key = JSON.stringify(on);
     if (key !== carShown) {
@@ -268,7 +269,7 @@ export function buildCluster(svg, g, lampState) {
   });
   // タップで車両情報と車のアイコンを切り替える。選んだほうを次回も使う
   const STORE = 'zrv-center';
-  const center = S('g', { class: 'center' });
+  const center = S('g', { class: car ? 'center switch' : 'center' });
   const carGroup = S('g');
   carGroup.append(carBox);
   center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), grid, carGroup);
@@ -276,9 +277,9 @@ export function buildCluster(svg, g, lampState) {
     grid.classList.toggle('away', car);
     carGroup.classList.toggle('away', !car);
   };
-  try { carOn = localStorage.getItem(STORE) === 'car'; } catch { /* 保存が使えなくても切り替えはできる */ }
+  if (car) try { carOn = localStorage.getItem(STORE) === 'car'; } catch { /* 保存が使えなくても切り替えはできる */ }
   showCenter(carOn);
-  center.addEventListener('click', (e) => {
+  if (car) center.addEventListener('click', (e) => {
     e.stopPropagation();
     carOn = !carOn;
     showCenter(carOn);

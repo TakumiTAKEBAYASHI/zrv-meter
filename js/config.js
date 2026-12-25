@@ -22,6 +22,7 @@ export const config = {
     hybridMax: 50, // kW
     engineMax: 110, // kW
     gMax: 0.6, // Gメーターの外周
+    showCar: false, // true にすると、中央下をタップして車のアイコンに切り替えられる
     grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目
     shortLabels: { soc: '電池', hvVoltage: '電圧', hvCurrent: '電流', aux12v: '12V', intakePressure: '吸気圧' },
   },

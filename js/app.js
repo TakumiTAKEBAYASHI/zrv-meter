@@ -4,7 +4,6 @@ import { PIDS, formatPid, hex2 } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
 import { DemoTransport, demoG, demoLamps } from './demo.js';
-import { LampProbe, STEPS, findChanges, report } from './lamps.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
@@ -123,7 +122,6 @@ function buttons() {
   $('demo').hidden = wanted;
   $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
-  $('lamp').disabled = !poller || busy || isDemo;
 }
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
@@ -276,74 +274,6 @@ async function scan() {
 }
 let scanResult = [];
 
-// ランプ信号の調査。案内に沿って操作してもらい、変化した信号を探す
-let lampResult = '';
-let lampTap = null;
-const lampWait = () => new Promise((resolve, reject) => { lampTap = { resolve, reject }; });
-function lampSay(text, next = '') {
-  $('lamp-panel').hidden = false;
-  $('lamp-text').textContent = text;
-  $('lamp-next').hidden = !next;
-  $('lamp-next').textContent = next;
-}
-async function probeLamps() {
-  const t = transport;
-  const current = obd;
-  if (poller.get(0x0d) !== 0) { lampSay('停車中（0km/h）だけ使えます。止まってから、もう一度押してください。'); $('lamp-stop').hidden = true; return; }
-  $('lamp-stop').hidden = false;
-  busy = true;
-  buttons();
-  poller.stop();
-  await loop;
-  status('busy', 'ランプ信号を調査中…');
-  let message;
-  const alive = () => { if (!wanted || transport !== t) throw new Error('接続が切れました'); };
-  try {
-    lampSay('信号が流れているか確認しています…（約5秒）');
-    const probe = new LampProbe(current.elm);
-    const flowing = await probe.open();
-    alive();
-    if (!flowing) {
-      lampResult = report(probe.seen, [], probe.notes);
-      message = 'この端子には、ランプの信号は流れていませんでした。「結果をファイルに保存」か「結果をコピー」で送ってください。';
-    } else {
-      const records = {};
-      for (const [i, step] of STEPS.entries()) {
-        lampSay(`${i + 1}/${STEPS.length} ${step.name}\n${step.ask}。\n準備ができたら「記録する」を押してください。`, '記録する');
-        await lampWait();
-        alive();
-        lampSay(`${i + 1}/${STEPS.length} ${step.name}\n記録中です。そのまま約6秒お待ちください…`);
-        records[step.id] = await probe.record();
-        alive();
-      }
-      const changes = findChanges(records);
-      lampResult = report(probe.seen, changes, probe.notes);
-      const hit = STEPS.filter((s) => changes.some((c) => c.step === s.id && c.only)).map((s) => s.name);
-      message = `${hit.length ? `手がかりが見つかりました: ${hit.join('、')}` : '操作に合わせて変わる信号は見つかりませんでした'}。\n「結果をファイルに保存」か「結果をコピー」で送ってください。`;
-    }
-  } catch (e) {
-    message = e.message;
-    lampResult ||= `--- ランプ信号の調査 ---\n中断: ${e.message}`;
-  }
-  lampTap = null;
-  lampSay(message);
-  $('lamp-stop').hidden = true;
-  if (!wanted || transport !== t) return;
-  // 設定を元に戻して、メーターの読み取りを再開する
-  try {
-    await startSession(t);
-    busy = false;
-    poll();
-    buttons();
-  } catch (e) { if (wanted && transport === t) recover(e); }
-}
-$('lamp').onclick = probeLamps;
-$('lamp-next').onclick = () => lampTap?.resolve();
-$('lamp-stop').onclick = () => {
-  if (lampTap) lampTap.reject(new Error('中止しました'));
-  else lampSay('記録が終わり次第、中止します…');
-};
-
 const stamp = () => {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -352,7 +282,7 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
-  $('info').textContent, sensor.info(), ...scanResult, '', lampResult, '', logText(),
+  $('info').textContent, sensor.info(), ...scanResult, '', logText(),
 ].join('\n');
 
 // 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする。
@@ -448,7 +378,7 @@ updates.push(...buildCluster($('cluster-svg'), {
     sensor.setBias(bias);
     return '調整しました';
   },
-// 実車のランプ信号はまだ読めるか分からないので、デモのときだけ点灯させる
+// 実車のランプ信号はOBD2端子に流れていないので、デモのときだけ点灯する（config.js の showCar が true のとき）
 }, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {})));
 setInterval(draw, 100);
 // 準備ができるまでのタップが無視されないよう、ここで初めて押せるようにする

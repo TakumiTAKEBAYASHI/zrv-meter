@@ -46,8 +46,8 @@ export function demoLamps(ms) {
 }
 
 export class DemoTransport {
-  constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar, broadcast = false } = {}) {
-    Object.assign(this, { latency, batch, bits, physical, car, broadcast });
+  constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar } = {}) {
+    Object.assign(this, { latency, batch, bits, physical, car });
     this.onData = () => {};
     this.start = Date.now();
     this.header = null;
@@ -60,45 +60,17 @@ export class DemoTransport {
 
   async write(text) {
     const cmd = text.trim();
-    if (this.monitor) { // 受信中は、どの文字が来ても止まる
-      clearInterval(this.monitor);
-      this.monitor = null;
-      setTimeout(() => this.onData('\rSTOPPED\r\r>'), 5);
-      return;
-    }
-    if (!cmd) return;
-    if (cmd === 'ATMA') {
-      this.monitor = setInterval(() => {
-        if (this.broadcast && this.proto === '6') for (const line of this.#traffic()) this.onData(`${line}\r`);
-      }, 25);
-      return;
-    }
     setTimeout(() => {
       const reply = `${this.#reply(cmd)}\r\r>`;
       for (let i = 0; i < reply.length; i += 20) this.onData(reply.slice(i, i + 20));
     }, this.latency);
   }
 
-  close() { clearInterval(this.monitor); }
-
-  // テスト用に流す車内通信。this.lamp が操作中のもの
-  #traffic() {
-    this.count = ((this.count ?? 0) + 1) & 15;
-    const on = (name, bit) => (this.lamp === name ? 1 << bit : 0);
-    const frames = {
-      '17C': [0, 0, 0, 0, on('brake', 0), 0, on('brake', 5), this.count],
-      '326': [0, 0, 0, on('right', 3) | on('left', 2), 0, 0, 0, this.count],
-      '374': [0, 0, 0, 0, 0, 0, on('head', 6) | on('high', 6), this.count],
-      '158': [this.count * 16, 0, 0, 0, 0, 0, 0, 0],
-    };
-    return Object.entries(frames).filter(([id]) => !this.filter || this.filter === id).map(([id, b]) => id + b.map(hex2).join(''));
-  }
+  close() {}
 
   #reply(cmd) {
     if (cmd === 'ATZ') { this.header = null; return 'ELM327 v1.5'; }
     if (cmd.startsWith('ATSP')) { this.proto = cmd[4]; return 'OK'; }
-    if (cmd.startsWith('ATCRA')) { this.filter = cmd.slice(5); return 'OK'; }
-    if (cmd === 'ATCM000') { this.filter = null; return 'OK'; }
     if (cmd.startsWith('ATSH')) { this.header = cmd.slice(4); return 'OK'; }
     if (cmd.startsWith('AT')) return 'OK';
     if (this.proto !== '0' && this.proto !== (this.bits === 29 ? '7' : '6')) return 'NO DATA';
