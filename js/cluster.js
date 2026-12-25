@@ -104,11 +104,21 @@ export function buildCluster(svg, g, lampState) {
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
   const carBox = S('svg', { x: 384, y: 331, width: 232, height: 141, 'aria-label': '車のランプ' });
   const car = buildCar(carBox);
+  // ウインカーの矢印（シフトランプの両脇）。車のアイコンと同時に点滅する
+  const arrows = [['left', 190, 1], ['right', 810, -1]].map(([side, x, flip]) => {
+    const arrow = S('path', { d: 'M-24,0L-2,-19V-8H22V8H-2V19Z', transform: `translate(${x} 25) scale(${flip} 1)`, class: 'turn', role: 'img', 'aria-label': side === 'left' ? '左ウインカー' : '右ウインカー' });
+    add(arrow);
+    return { side, arrow };
+  });
   let carShown = '';
   const drawCar = () => {
     const on = lampState();
     const key = JSON.stringify(on);
-    if (key !== carShown) { carShown = key; car.set(on); }
+    if (key !== carShown) {
+      carShown = key;
+      car.set(on);
+      for (const { side, arrow } of arrows) arrow.classList.toggle('lit', !!on[side]);
+    }
   };
 
   // ---- シフトランプ（左右の外側から中央へ点灯） ----
