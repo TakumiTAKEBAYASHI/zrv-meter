@@ -48,6 +48,7 @@ export function buildCluster(svg) {
     </radialGradient>
     <linearGradient id="edge" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3d" stop-opacity="0"/><stop offset=".12" stop-color="#ff4a3d"/><stop offset=".88" stop-color="#ff4a3d"/><stop offset="1" stop-color="#ff4a3d" stop-opacity="0"/></linearGradient>
     <linearGradient id="sep" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="tach" gradientUnits="userSpaceOnUse" x1="90" x2="770" y1="0" y2="0"><stop offset="0" stop-color="#7a1f12"/><stop offset=".3" stop-color="#85501f"/><stop offset="1" stop-color="#93852a"/></linearGradient>
     <pattern id="hex" width="9" height="15.6" patternUnits="userSpaceOnUse">
       <path fill="#ff3b30" d="M4.5 .6 8.2 2.7V7L4.5 9.1.8 7V2.7ZM0 8.4 3.7 10.5V14.8L0 16.9ZM9 8.4V16.9L5.3 14.8V10.5Z"/>
     </pattern>
@@ -56,9 +57,12 @@ export function buildCluster(svg) {
   // ---- タコメーター ----
   const red = c.redFrom / c.rpmMax;
   const fill = gaugeLine(tachPath(0, 1), 'tach-fill');
-  const tip = S('path', { d: tachPath(0, 1), class: 'tach-tip', pathLength: 1 });
-  add(S('path', { d: tachPath(0, 1), class: 'tach-band' }), fill,
-    S('path', { d: tachPath(red, 1), class: 'tach-red' }), tip,
+  // 針の手前ほど明るくなる光。長さの違う帯を重ねて作る
+  const glow = Array.from({ length: 28 }, (_, i) => 0.24 * ((i + 1) / 28) ** 1.4).map((len) => ({ len, path: S('path', { d: tachPath(0, 1), class: 'tach-glow', pathLength: 1 }) }));
+  glow.push({ len: 0.006, path: S('path', { d: tachPath(0, 1), class: 'tach-tip', pathLength: 1 }) });
+  for (const { len, path } of glow) path.style.strokeDasharray = `${len} 2`;
+  add(S('path', { d: tachPath(0, 1), class: 'tach-band' }),
+    S('path', { d: tachPath(red, 1), class: 'tach-red' }), fill, ...glow.map((g) => g.path),
     S('path', { d: tachPath(0, 1, 22), class: 'tach-edge' }),
     S('path', { d: tachPath(0, 1, -18), class: 'tach-scale' }));
   const steps = c.rpmMax / 1000;
@@ -89,13 +93,30 @@ export function buildCluster(svg) {
   const mode = S('text', { x: 925, y: 184, class: 'value end', 'font-size': 60 });
   const flow = S('text', { x: 925, y: 216, class: 'label end' });
   add(mode, flow);
+  // 受信は毎秒数回なので、間を補ってなめらかに動かす
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let target = 0, shown = 0, last = performance.now();
+  const animate = (now) => {
+    const dt = now - last;
+    last = now;
+    if (shown !== target) {
+      shown += (target - shown) * (still.matches ? 1 : 1 - Math.exp(-dt / 110));
+      if (Math.abs(target - shown) < 0.0005) shown = target;
+      setLength(fill, shown);
+      for (const { len, path } of glow) {
+        path.style.strokeDashoffset = len - shown;
+        path.style.opacity = shown > 0.002 ? '' : 0;
+      }
+    }
+    requestAnimationFrame(animate);
+  };
+  for (const { path } of glow) path.style.opacity = 0;
+  requestAnimationFrame(animate);
   on('rpm', (d, raw) => {
-    const f = (raw ?? 0) / c.rpmMax;
-    setLength(fill, f);
-    tip.style.strokeDashoffset = -Math.max(0, clamp(f) - 0.006);
-    tip.style.opacity = raw > 0 ? 1 : 0;
+    target = clamp((raw ?? 0) / c.rpmMax);
     rpm.textContent = d.text;
     mode.textContent = raw == null ? '' : raw > 0 ? 'HV' : 'EV';
+    mode.classList.toggle('ev', raw === 0);
   });
 
   // ---- 左右の出力 ----

@@ -10,7 +10,7 @@ export function demoCar(t) {
   const ramp = (a, b, x, y) => x + ((y - x) * (s - a)) / (b - a);
   let speed, rpm = 0, torque = 0, kw;
   if (s < 8) { speed = ramp(0, 8, 0, 35); kw = ramp(0, 8, 4, 18); }
-  else if (s < 18) { speed = ramp(8, 18, 35, 98); rpm = ramp(8, 18, 1800, 4600); torque = ramp(8, 18, 55, 88); kw = ramp(8, 18, 34, 22); }
+  else if (s < 18) { speed = ramp(8, 18, 35, 98); rpm = ramp(8, 18, 1800, 6700); torque = ramp(8, 18, 55, 80); kw = ramp(8, 18, 34, 22); }
   else if (s < 26) { speed = 98 + Math.sin(s); rpm = 2100; torque = 48; kw = -5 + 3 * Math.sin(s * 2); }
   else if (s < 36) { speed = ramp(26, 36, 98, 0); kw = ramp(26, 36, -46, -3); }
   else { speed = 0; kw = 0.6; }

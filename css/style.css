@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bg: #101318; --panel: #191d24; --track: #2b313b;
   --ink: #f4f6f8; --ink2: #aab2be;
-  --engine: #d95926; --assist: #3987e5; --regen: #199e70; --neutral: #8a94a3;
+  --engine: #d95926; --assist: #3987e5; --regen: #199e70; --neutral: #8a94a3; --ev: #3ddc84;
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -37,6 +37,7 @@ nav button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shado
 .line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .label { color: var(--ink2); font-size: 15px; }
 .note { margin-left: 8px; color: var(--ink); font-weight: 600; }
+.note.ev { color: var(--ev); }
 .line .value { font-size: 38px; font-weight: 600; line-height: 1.15; }
 .line .unit { display: inline-block; min-width: 2.4em; margin-left: 4px; }
 .track { position: relative; height: 14px; border-radius: 4px; background: var(--track); overflow: hidden; }
@@ -90,6 +91,7 @@ footer.quiet { display: none; }
 }
 #cluster-svg text { fill: var(--ink); }
 #cluster-svg .value { font-weight: 600; }
+#cluster-svg .ev { fill: var(--ev); }
 #cluster-svg .mid { text-anchor: middle; }
 #cluster-svg .end { text-anchor: end; }
 #cluster-svg .label { fill: var(--ink2); font-size: 22px; }
@@ -100,9 +102,10 @@ footer.quiet { display: none; }
 #cluster-svg path { fill-rule: evenodd; }
 .tach-band, .tach-fill, .tach-red, .tach-tip, .tach-edge, .tach-scale, .side-track, .side-fill, .divider { fill: none; }
 .tach-band { stroke: #2a0b0a; stroke-width: 32; }
-.tach-fill { stroke: #c9241c; stroke-width: 32; }
+.tach-fill { stroke: url(#tach); stroke-width: 32; }
+.tach-glow { fill: none; stroke: #ffe629; stroke-width: 32; stroke-opacity: .05; }
 .tach-red { stroke: url(#hex); stroke-width: 28; }
-.tach-tip { stroke: #fff; stroke-width: 34; stroke-dasharray: .006 2; }
+.tach-tip { stroke: #fff36b; stroke-width: 34; }
 .tach-edge { stroke: #e9ecef; stroke-width: 5; }
 .tach-scale { stroke: #c4cad2; stroke-width: 1.5; }
 .tick { stroke: #c4cad2; stroke-width: 1.2; }
@@ -116,6 +119,6 @@ footer.quiet { display: none; }
 .power { transform: scaleX(0); fill: var(--assist); }
 .power.enginePower { fill: var(--engine); }
 .power.neg { fill: var(--regen); }
-.meterline, .tach-tip { transition: stroke-dashoffset .15s linear; }
+.side-fill { transition: stroke-dashoffset .15s linear; }
 .power { transition: transform .15s linear; }
-@media (prefers-reduced-motion: reduce) { .fill, .power, .meterline, .tach-tip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fill, .power, .side-fill { transition: none; } }
