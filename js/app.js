@@ -3,7 +3,8 @@ import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2 } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
-import { DemoTransport } from './demo.js';
+import { DemoTransport, demoG } from './demo.js';
+import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
 
@@ -316,6 +317,11 @@ $('cluster').onclick = () => {
 };
 
 build();
-updates.push(...buildCluster($('cluster-svg')));
+const sensor = new GSensor();
+updates.push(...buildCluster($('cluster-svg'), {
+  read: () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value),
+  state: () => sensor.state,
+  start: () => sensor.start(),
+}));
 setInterval(draw, 100);
 if (new URLSearchParams(location.search).has('demo')) $('demo').click();

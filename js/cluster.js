@@ -36,7 +36,8 @@ function tachPath(from, to, off = 0) {
 const setLength = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
 const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
 
-export function buildCluster(svg) {
+// g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始 }
+export function buildCluster(svg, g) {
   const c = config.landscape;
   const updates = [];
   const add = (...nodes) => svg.append(...nodes);
@@ -127,10 +128,10 @@ export function buildCluster(svg) {
         path.style.opacity = shown > 0.002 ? '' : 0;
       }
     }
+    drawG(now);
     requestAnimationFrame(animate);
   };
   for (const { path } of glow) path.style.opacity = 0;
-  requestAnimationFrame(animate);
   on('rpm', (d, raw) => {
     target = clamp((raw ?? 0) / c.rpmMax);
     rpm.textContent = d.text;
@@ -138,24 +139,24 @@ export function buildCluster(svg) {
     mode.classList.toggle('ev', raw === 0);
   });
 
-  // ---- 左右の出力 ----
-  const power = (id, x, max, both) => {
-    const w = 235, y = 392;
-    const value = S('text', { x: x + w - 42, y: 366, class: 'value end', 'font-size': 76 });
-    const unit = S('text', { x: x + w, y: 366, class: 'unit end' });
-    const note = S('text', { x: x + w, y: 290, class: 'label end' });
-    add(S('text', { x, y: 290, class: 'label' }, METRICS[id].label), note, value, unit,
-      S('rect', { x, y, width: w, height: 16, rx: 4, class: 'groove' }));
+  // ---- 左側の出力（上: ハイブリッド、下: エンジン） ----
+  const power = (id, x, y, max, both) => {
+    const w = 235, h = 13;
+    const value = S('text', { x: x + w - 38, y: y - 10, class: 'value end', 'font-size': 46 });
+    const unit = S('text', { x: x + w, y: y - 10, class: 'unit end' });
+    const note = S('text', { x, y: y - 12, class: 'small' });
+    add(S('text', { x, y: y - 47, class: 'label' }, METRICS[id].label), note, value, unit,
+      S('rect', { x, y, width: w, height: h, rx: 4, class: 'groove' }));
     const zero = both ? x + w / 2 : x;
     const span = both ? w / 2 : w;
-    const pos = S('rect', { x: zero, y, width: span, height: 16, class: `power ${id}` });
-    const neg = S('rect', { x, y, width: span, height: 16, class: 'power neg' });
+    const pos = S('rect', { x: zero, y, width: span, height: h, class: `power ${id}` });
+    const neg = S('rect', { x, y, width: span, height: h, class: 'power neg' });
     pos.style.transformOrigin = `${zero}px 0`;
     neg.style.transformOrigin = `${zero}px 0`;
     add(pos);
     if (both) {
-      add(neg, S('rect', { x: zero - 1, y: y - 3, width: 2, height: 22, fill: '#fff' }),
-        S('text', { x, y: 434, class: 'small' }, '回生・充電'), S('text', { x: x + w, y: 434, class: 'small end' }, '駆動'));
+      add(neg, S('rect', { x: zero - 1, y: y - 3, width: 2, height: h + 6, fill: '#fff' }),
+        S('text', { x, y: y + 32, class: 'small' }, '回生・充電'), S('text', { x: x + w, y: y + 32, class: 'small end' }, '駆動'));
     }
     on(id, (d, raw, info) => {
       value.textContent = d.text;
@@ -167,8 +168,52 @@ export function buildCluster(svg) {
       else note.textContent = info.estimated ? '推定' : '';
     });
   };
-  power('hybridPower', 95, c.hybridMax, true);
-  power('enginePower', 670, c.engineMax, false);
+  power('hybridPower', 95, 322, c.hybridMax, true);
+  power('enginePower', 95, 440, c.engineMax, false);
+
+  // ---- Gメーター（体にかかる力の向き: 加速で下、ブレーキで上、右折で左） ----
+  const GX = 794, GY = 362, GR = 76;
+  const dial = S('g', { class: 'dial' });
+  dial.append(S('circle', { cx: GX, cy: GY, r: GR, class: 'dial-face' }));
+  for (const k of [1 / 3, 2 / 3, 1]) dial.append(S('circle', { cx: GX, cy: GY, r: GR * k, class: 'ring' }));
+  dial.append(S('path', { d: `M${GX - GR},${GY}H${GX + GR}M${GX},${GY - GR}V${GY + GR}`, class: 'cross' }));
+  const trail = Array.from({ length: 16 }, (_, i) => S('circle', { r: 4, class: 'trail', opacity: 0.05 + i * 0.03 }));
+  const ball = S('circle', { r: 7, class: 'ball' });
+  const gText = [[GX, GY - GR - 9, 'mid'], [GX, GY + GR + 27, 'mid'], [GX - GR - 10, GY + 9, 'end'], [GX + GR + 10, GY + 9, '']]
+    .map(([x, y, cls]) => S('text', { x, y, class: `num ${cls}` }));
+  const hint = S('text', { x: GX, y: GY + 7, class: 'small mid hint' });
+  dial.append(...trail, ball, ...gText, S('text', { x: GX - GR - 40, y: GY + GR + 24, class: 'small' }, `${c.gMax}G`), hint);
+  dial.addEventListener('click', (e) => { if (g.state() === 'ask') { e.stopPropagation(); g.start(); } });
+  add(dial);
+  const HINTS = { ask: 'タップでG表示', wait: '準備中…', none: 'センサーなし', denied: '許可が必要です' };
+  const points = [];
+  let trailAt = 0;
+  const drawG = (now) => {
+    const v = g.read();
+    dial.classList.toggle('off', !v);
+    hint.textContent = v ? '' : HINTS[g.state()] ?? '';
+    const parts = v ? [-v.long, v.long, v.lat, -v.lat] : [];
+    gText.forEach((t, i) => {
+      const text = v ? Math.max(0, parts[i]).toFixed(1) : '';
+      if (t.textContent !== text) t.textContent = text;
+    });
+    if (!v) { points.length = 0; return; }
+    const size = Math.hypot(v.lat, v.long);
+    const k = (GR / c.gMax) * Math.min(1, c.gMax / (size || 1));
+    const at = [GX - v.lat * k, GY + v.long * k];
+    ball.setAttribute('cx', at[0]);
+    ball.setAttribute('cy', at[1]);
+    if (now - trailAt > 130) {
+      trailAt = now;
+      points.push(at);
+      if (points.length > trail.length) points.shift();
+      trail.forEach((n, i) => {
+        const p = points[i - trail.length + points.length];
+        n.style.display = p ? '' : 'none';
+        if (p) { n.setAttribute('cx', p[0]); n.setAttribute('cy', p[1]); }
+      });
+    }
+  };
   for (const x of [346, 654]) add(S('rect', { x: x - 1, y: 290, width: 2, height: 180, fill: 'url(#sep)' }));
 
   // ---- 中央下の項目 ----
@@ -205,5 +250,6 @@ export function buildCluster(svg) {
   const pump = icon('fuelLevel', 942, 334, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
   side('soc', false, 'F', 'E', 0, 100, () => false, battery);
   side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, pump);
+  requestAnimationFrame(animate);
   return updates;
 }

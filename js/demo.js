@@ -28,6 +28,16 @@ const ZRV = {
 };
 const BUFFER_SIZE = 256;
 
+// デモ用のG（速度の変化と、巡航中の左右のカーブ）
+export function demoG(ms) {
+  const t = ms / 1000;
+  const s = t % 40;
+  const dt = 0.3;
+  const jump = s < dt || s > 40 - dt;
+  const long = jump ? 0 : (demoCar(t + dt).speed - demoCar(t - dt).speed) / 3.6 / (2 * dt) / 9.81;
+  return { long: long * 1.6, lat: s > 16 && s < 30 ? 0.38 * Math.sin((s - 16) * 0.9) : 0 };
+}
+
 export class DemoTransport {
   constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar } = {}) {
     Object.assign(this, { latency, batch, bits, physical, car });

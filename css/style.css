@@ -117,6 +117,14 @@ footer.quiet { display: none; }
 .side-fill.warn { stroke: #ff3b30; }
 .icon .solid { fill: var(--ink); }
 .icon .line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.dial-face { fill: #14161d; }
+.ring { fill: none; stroke: #7d8592; stroke-width: 1.2; }
+.cross { fill: none; stroke: #c4cad2; stroke-width: 1.5; }
+.trail { fill: #c4cad2; }
+.ball { fill: #ffe629; }
+.dial.off .ball, .dial.off .trail { display: none; }
+.dial.off .ring, .dial.off .cross { opacity: .3; }
+#cluster-svg .hint { fill: var(--ink); }
 .groove { fill: var(--track); }
 .power { transform: scaleX(0); fill: var(--assist); }
 .power.enginePower { fill: var(--engine); }
