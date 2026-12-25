@@ -1,0 +1,306 @@
+import { config } from './config.js';
+import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
+import { PIDS, formatPid, hex2 } from './pids.js';
+import { ElmSession, Obd } from './elm.js';
+import { BleTransport } from './ble.js';
+import { DemoTransport } from './demo.js';
+import { Poller } from './poller.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
+
+// ---- ログ ----
+const setupLog = []; // 接続手順は消えないよう別に残す
+let recent = [];
+let settingUp = true;
+function log(text) {
+  if (settingUp) setupLog.push(text);
+  else { recent.push(text); if (recent.length > 80) recent = recent.slice(-80); }
+  if (!$('diag').hidden) showLog();
+}
+const logText = () => [...setupLog, '--- 最近の通信 ---', ...recent].join('\n');
+function showLog() { $('log').value = logText(); }
+
+// ---- メーター画面 ----
+const updates = [];
+function build() {
+  for (const w of config.layout) {
+    const ids = w.metrics ?? [w.metric];
+    const bad = ids.find((id) => !METRICS[id]);
+    if (bad) { $('message').textContent = `config.js の項目名「${bad}」は使えません`; continue; }
+    if (w.type === 'tiles') {
+      const box = el('section', 'tiles');
+      for (const id of ids) {
+        const tile = el('div', 'tile');
+        const value = el('span', 'value', '--');
+        const unit = el('span', 'unit');
+        tile.append(el('span', 'label', METRICS[id].label), value, unit);
+        box.append(tile);
+        updates.push({ id, draw: (d) => { value.textContent = d.text; unit.textContent = d.unit; } });
+      }
+      $('meter').append(box);
+      continue;
+    }
+    const id = w.metric;
+    const box = el('section', w.type);
+    box.dataset.metric = id;
+    const value = el('span', 'value', '--');
+    const unit = el('span', 'unit');
+    if (w.type === 'hero') {
+      value.setAttribute('aria-label', METRICS[id].label);
+      box.append(value, el('br'), unit);
+      updates.push({ id, draw: (d) => { value.textContent = d.text; unit.textContent = d.unit; } });
+    } else {
+      const label = el('span', 'label', METRICS[id].label);
+      const note = el('span', 'note');
+      label.append(note);
+      const right = el('span');
+      right.append(value, unit);
+      const line = el('div', 'line');
+      line.append(label, right);
+      const track = el('div', 'track');
+      const pos = el('div', 'fill');
+      const neg = el('div', 'fill neg');
+      track.append(pos);
+      box.append(line, track);
+      if (w.type === 'balance') {
+        track.append(neg);
+        const ends = el('div', 'ends');
+        ends.append(el('span', '', '回生・充電'), el('span', '', '駆動'));
+        box.append(ends);
+      }
+      updates.push({ id, draw: (d, raw) => {
+        value.textContent = d.text;
+        unit.textContent = d.unit;
+        const r = Math.max(-1, Math.min(1, (raw ?? 0) / w.max));
+        pos.style.transform = `scaleX(${Math.max(0, r)})`;
+        neg.style.transform = `scaleX(${Math.max(0, -r)})`;
+        if (id === 'rpm') note.textContent = raw == null ? '' : raw > 0 ? '作動中' : 'EV';
+        if (id === 'enginePower') {
+          const m = obd && enginePowerMethod(obd.supported);
+          note.textContent = m && m.id !== 'トルク' ? '推定' : '';
+        }
+      } });
+    }
+    $('meter').append(box);
+  }
+}
+
+function draw() {
+  const now = Date.now();
+  const v = (pid) => poller?.get(pid, now) ?? null;
+  for (const u of updates) {
+    const raw = obd ? METRICS[u.id].value(v, obd.supported) : null;
+    u.draw(toDisplay(METRICS[u.id], raw), raw);
+  }
+  if (poller?.running && !busy) {
+    if (poller.misses >= 5) status('error', '車両の応答なし');
+    else status('live', `${isDemo ? 'デモ' : '接続中'}・毎秒${poller.rate.toFixed(1)}回`);
+  }
+}
+
+// ---- 接続 ----
+let transport = null, obd = null, poller = null, loop = null;
+let isDemo = false, busy = false, wanted = false, wakeLock = null;
+
+function status(state, text) {
+  if ($('status').textContent !== text) $('status').textContent = text;
+  $('status').dataset.state = state;
+}
+function buttons() {
+  $('connect').textContent = wanted ? '切断' : 'ユニットに接続';
+  $('demo').hidden = wanted;
+  $('actions').hidden = wanted && $('diag').hidden && !busy; // 走行中は画面を広く使う
+  $('scan').disabled = !poller || busy;
+}
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
+}
+
+// t: このセッションが使う接続。途中で切断されたら結果を捨てる
+async function startSession(t) {
+  const check = () => { if (!wanted || transport !== t) throw new Error('接続を中止しました'); };
+  settingUp = true;
+  setupLog.length = 0;
+  recent = [];
+  const session = new ElmSession(t, log);
+  if (t instanceof BleTransport) {
+    status('busy', 'Bluetooth接続中…');
+    await t.open();
+    let ok = false;
+    for (const c of t.candidates) {
+      check();
+      try { await t.use(c); await session.command('ATZ', 5000); ok = true; break; } catch (e) { log(`候補を変更: ${e.message}`); }
+    }
+    if (!ok) throw new Error('ユニットがコマンドに応答しません。診断ログを確認してください');
+  }
+  check();
+  status('busy', '車両を確認中…');
+  const next = new Obd(session);
+  await next.init();
+  const pids = [...new Set(updates.flatMap((u) => METRICS[u.id].pids(next.supported)))];
+  await next.optimize(pids);
+  check();
+  obd = next;
+  poller = new Poller(obd, pids);
+  const missing = updates.filter((u) => {
+    const need = METRICS[u.id].pids(obd.supported);
+    return !need.length || need.some((p) => !obd.supported.has(p));
+  }).map((u) => METRICS[u.id].label);
+  const method = enginePowerMethod(obd.supported);
+  $('info').textContent = [
+    `対応項目 ${obd.supported.size}個`,
+    `応答ECU ${obd.byEcu.size}個`,
+    `まとめ読み ${obd.batch ? '可' : '不可'}`,
+    `エンジン出力の算出: ${method?.id ?? '不可'}`,
+    missing.length ? `非対応: ${missing.join('、')}` : '',
+  ].filter(Boolean).join(' / ');
+  log($('info').textContent);
+  settingUp = false;
+}
+
+function poll() {
+  const p = poller;
+  loop = p.run().catch((e) => { if (wanted && poller === p && !busy) recover(e); });
+}
+
+async function connect(next, demo) {
+  if (busy) return;
+  busy = true;
+  isDemo = demo;
+  $('message').textContent = '';
+  try {
+    transport = next;
+    if (!demo) await transport.choose();
+    wanted = true;
+    buttons();
+    next.onDisconnect = () => { if (wanted && transport === next && !busy) recover(new Error('Bluetoothが切断されました')); };
+    await startSession(next);
+    keepAwake();
+    busy = false;
+    poll();
+  } catch (e) {
+    if (transport !== next) { next.close(); return; } // 途中で「切断」が押された
+    busy = false;
+    settingUp = true;
+    log(`!! ${e.message}`);
+    disconnect();
+    if (e.name !== 'NotFoundError') { // 機器選択のキャンセルは無視
+      status('error', '接続できませんでした');
+      $('message').textContent = e.message;
+    }
+  }
+  buttons();
+}
+
+// 一時的な切断からは自動で復帰する
+async function recover(reason) {
+  busy = true;
+  poller?.stop();
+  log(`!! ${reason.message}`);
+  const t = transport;
+  for (let i = 1; i <= 10 && wanted && transport === t; i++) {
+    status('error', `再接続中… (${i}/10)`);
+    buttons();
+    await new Promise((r) => setTimeout(r, 2000));
+    if (!wanted || transport !== t) return;
+    try {
+      await startSession(t);
+      if (!wanted || transport !== t) return;
+      busy = false;
+      poll();
+      buttons();
+      return;
+    } catch (e) { log(`!! ${e.message}`); }
+  }
+  if (!wanted || transport !== t) return;
+  busy = false;
+  disconnect();
+  status('error', '切断されました');
+  $('message').textContent = `${reason.message}。もう一度接続してください`;
+}
+
+function disconnect() {
+  wanted = false;
+  busy = false;
+  poller?.stop();
+  transport?.close();
+  poller = null;
+  transport = null;
+  obd = null;
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  status('idle', '未接続');
+  buttons();
+}
+
+// ---- 診断 ----
+async function scan() {
+  const current = obd;
+  busy = true;
+  buttons();
+  status('busy', '項目を調べています…');
+  poller.stop();
+  await loop;
+  $('pids').replaceChildren();
+  $('pids').closest('table').hidden = false;
+  scanResult = [];
+  for (const pid of [...current.supported].sort((a, b) => a - b)) {
+    if (!wanted || obd !== current) return;
+    const raw = await current.readRaw(pid).catch(() => null);
+    const def = PIDS[pid];
+    const value = !raw ? '応答なし' : def && raw.length >= def.len ? formatPid(pid, def.decode(raw)) : '';
+    const cells = [hex2(pid), def?.name ?? '（未登録）', value, raw?.map(hex2).join(' ') ?? ''];
+    scanResult.push(cells.join('\t'));
+    const tr = el('tr');
+    tr.append(...cells.map((c) => el('td', '', c)));
+    $('pids').append(tr);
+  }
+  if (!wanted || obd !== current) return;
+  busy = false;
+  poll();
+  buttons();
+}
+let scanResult = [];
+
+async function copy() {
+  const text = [$('info').textContent, ...scanResult, '', logText()].join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy').textContent = 'コピーしました';
+  } catch {
+    $('log').value = text;
+    $('log').focus();
+    $('log').select();
+    $('copy').textContent = '下の文字を選択してコピー';
+  }
+  setTimeout(() => { $('copy').textContent = '結果をコピー'; }, 3000);
+}
+
+function show(diag) {
+  $('diag').hidden = !diag;
+  $('meter').hidden = diag;
+  $('tab-diag').setAttribute('aria-pressed', diag);
+  $('tab-meter').setAttribute('aria-pressed', !diag);
+  if (diag) showLog();
+  buttons();
+}
+
+$('tab-meter').onclick = () => show(false);
+$('tab-diag').onclick = () => show(true);
+$('scan').onclick = scan;
+$('copy').onclick = copy;
+$('demo').onclick = () => connect(new DemoTransport(), true);
+$('connect').onclick = () => {
+  if (wanted) return disconnect();
+  if (!BleTransport.available) {
+    $('message').textContent = 'このブラウザはBluetoothに対応していません。iPhoneではBluefyで開いてください。';
+    return;
+  }
+  connect(new BleTransport(log, config.extraServices), false);
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) keepAwake(); });
+
+build();
+setInterval(draw, 100);
+if (new URLSearchParams(location.search).has('demo')) $('demo').click();
