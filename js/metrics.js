@@ -66,6 +66,7 @@ export const METRICS = {
   fuelRate: single(0x5e, '燃料流量', 'L/h', 1),
   oilTemp: single(0x5c, '油温', '°C'),
   intakeTemp: single(0x0f, '吸気温', '°C'),
+  intakePressure: single(0x0b, '吸気圧', 'kPa'),
   outsideTemp: single(0x46, '外気温', '°C'),
   accel: single(0x49, 'アクセル', '%'),
   throttle: single(0x11, 'スロットル', '%'),

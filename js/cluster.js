@@ -1,0 +1,160 @@
+// 横画面用のメーター（SVG）。座標は 1000×480 の仮想画面
+import { config } from './config.js';
+import { METRICS } from './metrics.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const S = (tag, attrs = {}, text) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+const clamp = (x) => Math.max(0, Math.min(1, x));
+
+// タコメーターの線: 斜めの直線 → 円弧 → 水平線
+const ANGLE = (48 * Math.PI) / 180;
+const LINE1 = 118, RADIUS = 80, ARC = RADIUS * ANGLE, LINE2 = 560;
+const TOTAL = LINE1 + ARC + LINE2;
+const START = [92, 188];
+// t(0〜1) の位置から、外側へ off だけ離れた点
+function tach(t, off = 0) {
+  const d = t * TOTAL;
+  const l = Math.min(d, LINE1);
+  const turned = Math.max(0, Math.min(d - LINE1, ARC)) / RADIUS;
+  const a = ANGLE - turned; // 進行方向（右上向きの角度）
+  const flat = Math.max(0, d - LINE1 - ARC);
+  const x = START[0] + l * Math.cos(ANGLE) + RADIUS * (Math.sin(ANGLE) - Math.sin(a)) + flat;
+  const y = START[1] - l * Math.sin(ANGLE) - RADIUS * (Math.cos(a) - Math.cos(ANGLE));
+  return [x - off * Math.sin(a), y - off * Math.cos(a)];
+}
+function tachPath(from, to, off = 0) {
+  const pts = Array.from({ length: 61 }, (_, i) => tach(from + ((to - from) * i) / 60, off).map((n) => n.toFixed(1)).join(','));
+  return `M${pts.join('L')}`;
+}
+
+// pathLength=1 の線を、割合 f まで表示する
+const setLength = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
+const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
+
+export function buildCluster(svg) {
+  const c = config.landscape;
+  const updates = [];
+  const add = (...nodes) => svg.append(...nodes);
+  const on = (id, draw) => updates.push({ id, draw });
+
+  svg.innerHTML = `<defs>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="500" cy="322" r="200">
+      <stop offset="0" stop-color="#e0231c"/><stop offset=".55" stop-color="#8f1410" stop-opacity=".75"/><stop offset="1" stop-color="#3a0806" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3d" stop-opacity="0"/><stop offset=".12" stop-color="#ff4a3d"/><stop offset=".88" stop-color="#ff4a3d"/><stop offset="1" stop-color="#ff4a3d" stop-opacity="0"/></linearGradient>
+    <linearGradient id="sep" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <pattern id="hex" width="9" height="15.6" patternUnits="userSpaceOnUse">
+      <path fill="#ff3b30" d="M4.5 .6 8.2 2.7V7L4.5 9.1.8 7V2.7ZM0 8.4 3.7 10.5V14.8L0 16.9ZM9 8.4V16.9L5.3 14.8V10.5Z"/>
+    </pattern>
+  </defs>`;
+
+  // ---- タコメーター ----
+  const red = c.redFrom / c.rpmMax;
+  const fill = gaugeLine(tachPath(0, 1), 'tach-fill');
+  const tip = S('path', { d: tachPath(0, 1), class: 'tach-tip', pathLength: 1 });
+  add(S('path', { d: tachPath(0, 1), class: 'tach-band' }), fill,
+    S('path', { d: tachPath(red, 1), class: 'tach-red' }), tip,
+    S('path', { d: tachPath(0, 1, 22), class: 'tach-edge' }),
+    S('path', { d: tachPath(0, 1, -18), class: 'tach-scale' }));
+  const steps = c.rpmMax / 1000;
+  for (let i = 0; i <= steps * 10; i++) {
+    const t = i / (steps * 10);
+    const major = i % 10 === 0;
+    const [x1, y1] = tach(t, -18);
+    const [x2, y2] = tach(t, major ? -28 : i % 5 === 0 ? -25 : -21);
+    add(S('line', { x1, y1, x2, y2, class: major ? 'tick major' : 'tick' }));
+    if (major) {
+      const [x, y] = tach(t, -45);
+      add(S('text', { x, y: y + 9, class: `num mid${t >= red ? ' hot' : ''}` }, i / 10));
+    }
+  }
+  add(S('text', { x: 34, y: 92, class: 'small' }, '×1000 rpm'));
+  const rpm = S('text', { x: 345, y: 212, class: 'value end', 'font-size': 34 });
+  add(rpm, S('text', { x: 351, y: 212, class: 'small' }, 'rpm'));
+
+  // ---- 中央の赤いくぼみと速度 ----
+  const basin = 'H350Q368,238 382,250L440,304Q456,320 478,320H522Q544,320 560,304L618,250Q632,238 650,238';
+  add(S('path', { d: `M350,238${basin.slice(4)}L640,120H360Z`, fill: 'url(#glow)' }),
+    S('path', { d: `M60,238${basin}H940`, class: 'divider' }));
+  const speed = S('text', { x: 500, y: 276, class: 'value mid', 'font-size': 128, 'aria-label': METRICS.speed.label });
+  add(speed, S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h'));
+  on('speed', (d) => { speed.textContent = d.text; });
+
+  // ---- 走行状態 ----
+  const mode = S('text', { x: 925, y: 184, class: 'value end', 'font-size': 60 });
+  const flow = S('text', { x: 925, y: 216, class: 'label end' });
+  add(mode, flow);
+  on('rpm', (d, raw) => {
+    const f = (raw ?? 0) / c.rpmMax;
+    setLength(fill, f);
+    tip.style.strokeDashoffset = -Math.max(0, clamp(f) - 0.006);
+    tip.style.opacity = raw > 0 ? 1 : 0;
+    rpm.textContent = d.text;
+    mode.textContent = raw == null ? '' : raw > 0 ? 'HV' : 'EV';
+  });
+
+  // ---- 左右の出力 ----
+  const power = (id, x, max, both) => {
+    const w = 235, y = 392;
+    const value = S('text', { x: x + w - 42, y: 366, class: 'value end', 'font-size': 76 });
+    const unit = S('text', { x: x + w, y: 366, class: 'unit end' });
+    const note = S('text', { x: x + w, y: 290, class: 'label end' });
+    add(S('text', { x, y: 290, class: 'label' }, METRICS[id].label), note, value, unit,
+      S('rect', { x, y, width: w, height: 16, rx: 4, class: 'groove' }));
+    const zero = both ? x + w / 2 : x;
+    const span = both ? w / 2 : w;
+    const pos = S('rect', { x: zero, y, width: span, height: 16, class: `power ${id}` });
+    const neg = S('rect', { x, y, width: span, height: 16, class: 'power neg' });
+    pos.style.transformOrigin = `${zero}px 0`;
+    neg.style.transformOrigin = `${zero}px 0`;
+    add(pos);
+    if (both) {
+      add(neg, S('rect', { x: zero - 1, y: y - 3, width: 2, height: 22, fill: '#fff' }),
+        S('text', { x, y: 434, class: 'small' }, '回生・充電'), S('text', { x: x + w, y: 434, class: 'small end' }, '駆動'));
+    }
+    on(id, (d, raw, info) => {
+      value.textContent = d.text;
+      unit.textContent = d.unit;
+      const r = Math.max(-1, Math.min(1, (raw ?? 0) / max));
+      pos.style.transform = `scaleX(${Math.max(0, r)})`;
+      neg.style.transform = `scaleX(${Math.max(0, -r)})`;
+      if (both) flow.textContent = raw == null ? '' : raw < -1 ? '充電中' : raw > 1 ? '放電中' : '';
+      else note.textContent = info.estimated ? '推定' : '';
+    });
+  };
+  power('hybridPower', 95, c.hybridMax, true);
+  power('enginePower', 670, c.engineMax, false);
+  for (const x of [346, 654]) add(S('rect', { x: x - 1, y: 290, width: 2, height: 180, fill: 'url(#sep)' }));
+
+  // ---- 中央下の項目 ----
+  c.grid.slice(0, 6).forEach((id, i) => {
+    if (!METRICS[id]) return;
+    const x = 360 + (i % 2) * 143, y = 366 + Math.floor(i / 2) * 42;
+    const value = S('text', { x: x + 104, y, class: 'value end', 'font-size': 28 });
+    const unit = S('text', { x: x + 108, y, class: 'small' });
+    add(S('text', { x, y, class: 'small' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
+    on(id, (d) => { value.textContent = d.text; unit.textContent = d.unit; });
+  });
+
+  // ---- 左右の水温計・燃料計 ----
+  const side = (id, flip, top, bottom, from, to, warn, name) => {
+    const X = (x) => (flip ? 1000 - x : x);
+    const d = `M${X(58)},456Q${X(42)},456 ${X(38)},440L${X(12)},282`;
+    const line = gaugeLine(d, 'side-fill');
+    add(S('path', { d, class: 'side-track' }), line,
+      S('text', { x: X(34), y: 290, class: 'num mid' }, top), S('text', { x: X(68), y: 440, class: 'num mid' }, bottom),
+      S('text', { x: X(34), y: 354, class: `small${flip ? ' end' : ''}` }, name));
+    on(id, (_, raw) => {
+      setLength(line, raw == null ? 0 : (raw - from) / (to - from));
+      line.classList.toggle('warn', raw != null && warn(raw));
+    });
+  };
+  side('coolant', false, 'H', 'C', 40, 120, (v) => v >= 110, '水温');
+  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, '燃料');
+  return updates;
+}

@@ -4,7 +4,7 @@
 export const config = {
   powerUnit: 'PS', // 'PS'（馬力）または 'kW'
 
-  // 上から順に表示します
+  // 縦画面: 上から順に表示します
   layout: [
     { type: 'hero', metric: 'speed' },
     { type: 'bar', metric: 'rpm', max: 7000 },
@@ -12,6 +12,16 @@ export const config = {
     { type: 'balance', metric: 'hybridPower', max: 50 }, // kW。中央が0。右=アシスト、左=回生
     { type: 'tiles', metrics: ['soc', 'coolant', 'hvVoltage', 'fuelLevel'] },
   ],
+
+  // 横画面
+  landscape: {
+    rpmMax: 7000,
+    redFrom: 6000, // 赤く表示し始める回転数（見た目用。車の実際のレッドゾーンではない）
+    hybridMax: 50, // kW
+    engineMax: 110, // kW
+    grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目
+    shortLabels: { soc: '電池', hvVoltage: '電圧', hvCurrent: '電流', aux12v: '12V系', intakePressure: '吸気圧' },
+  },
 
   // エンジン出力の推定に使う値（車が実トルクを返さない場合のみ使用）
   engine: { displacementL: 1.993, efficiency: 0.36 },

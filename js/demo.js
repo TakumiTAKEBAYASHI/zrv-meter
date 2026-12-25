@@ -86,7 +86,7 @@ export class DemoTransport {
     const maf = c.maf ?? (((c.torque / 100) * 182 * c.rpm) / 9549 / (43.5 * 0.36)) * 14.7;
     const volts = 252 - c.kw * 0.2;
     const d = {
-      0x04: () => pct(c.torque), 0x05: () => [c.coolant + 40], 0x0c: () => w16(c.rpm * 4),
+      0x04: () => pct(c.torque), 0x0b: () => [Math.round(c.rpm ? 35 + c.torque * 0.65 : 100)], 0x05: () => [c.coolant + 40], 0x0c: () => w16(c.rpm * 4),
       0x0d: () => [Math.round(c.speed)], 0x0f: () => [58], 0x11: () => pct(c.torque * 0.8),
       0x10: () => w16(maf * 100), 0x66: () => [1, ...w16(maf * 32), 0, 0],
       0x34: () => [...w16(Math.min(65535, (c.lambda ?? 1) * 32768)), 128, 0],

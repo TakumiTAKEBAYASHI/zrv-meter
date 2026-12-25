@@ -69,13 +69,53 @@ footer button { flex: 1; }
   .line .value { font-size: 34px; }
   #meter { gap: 6px; }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  #meter { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 10px 24px; }
-  .hero { grid-row: span 3; align-self: center; }
-  #meter { gap: 6px 24px; padding: 0 0 6px; }
-  .hero .value { font-size: 112px; }
-  .line .value { font-size: 28px; }
-  .tiles { grid-column: 1 / -1; }
-  .tile { padding: 4px; }
+#cluster { display: none; }
+footer.quiet { display: none; }
+
+/* ---- 横画面 ---- */
+@media (min-aspect-ratio: 4/3) {
+  body { background: #050506; }
+  #meter { display: none; }
+  #cluster { flex: 1; display: block; position: relative; min-height: 0; }
+  #cluster-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  body:has(#cluster:not([hidden])) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  footer { padding: 4px 0 8px; }
+  header { padding: 0; }
+  body[data-state="live"]:has(#cluster:not([hidden])) header {
+    position: fixed; z-index: 1; top: 0; left: 0; right: 0; visibility: hidden; background: #191d24;
+    padding: 4px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+  }
+  body[data-state="live"].menu:has(#cluster:not([hidden])) header { visibility: visible; }
+  body.menu footer.quiet { display: flex; position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); bottom: env(safe-area-inset-bottom); }
 }
-@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+#cluster-svg text { fill: var(--ink); }
+#cluster-svg .value { font-weight: 600; }
+#cluster-svg .mid { text-anchor: middle; }
+#cluster-svg .end { text-anchor: end; }
+#cluster-svg .label { fill: var(--ink2); font-size: 22px; }
+#cluster-svg .unit { fill: var(--ink); font-size: 22px; }
+#cluster-svg .small { fill: var(--ink2); font-size: 19px; }
+#cluster-svg .num { font-size: 26px; font-weight: 500; }
+#cluster-svg .num.hot { fill: #ff6a5e; }
+#cluster-svg path { fill-rule: evenodd; }
+.tach-band, .tach-fill, .tach-red, .tach-tip, .tach-edge, .tach-scale, .side-track, .side-fill, .divider { fill: none; }
+.tach-band { stroke: #2a0b0a; stroke-width: 32; }
+.tach-fill { stroke: #c9241c; stroke-width: 32; }
+.tach-red { stroke: url(#hex); stroke-width: 28; }
+.tach-tip { stroke: #fff; stroke-width: 34; stroke-dasharray: .006 2; }
+.tach-edge { stroke: #e9ecef; stroke-width: 5; }
+.tach-scale { stroke: #c4cad2; stroke-width: 1.5; }
+.tick { stroke: #c4cad2; stroke-width: 1.2; }
+.tick.major { stroke: #fff; stroke-width: 3; }
+.divider { stroke: url(#edge); stroke-width: 4; }
+.meterline { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+.side-track { stroke: #4a515c; stroke-width: 3; }
+.side-fill { stroke: #fff; stroke-width: 6; }
+.side-fill.warn { stroke: #ff3b30; }
+.groove { fill: var(--track); }
+.power { transform: scaleX(0); fill: var(--assist); }
+.power.enginePower { fill: var(--engine); }
+.power.neg { fill: var(--regen); }
+.meterline, .tach-tip { transition: stroke-dashoffset .15s linear; }
+.power { transition: transform .15s linear; }
+@media (prefers-reduced-motion: reduce) { .fill, .power, .meterline, .tach-tip { transition: none; } }

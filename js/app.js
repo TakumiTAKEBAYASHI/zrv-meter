@@ -5,6 +5,7 @@ import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
 import { DemoTransport } from './demo.js';
 import { Poller } from './poller.js';
+import { buildCluster } from './cluster.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -69,17 +70,14 @@ function build() {
         ends.append(el('span', '', '回生・充電'), el('span', '', '駆動'));
         box.append(ends);
       }
-      updates.push({ id, draw: (d, raw) => {
+      updates.push({ id, draw: (d, raw, info) => {
         value.textContent = d.text;
         unit.textContent = d.unit;
         const r = Math.max(-1, Math.min(1, (raw ?? 0) / w.max));
         pos.style.transform = `scaleX(${Math.max(0, r)})`;
         neg.style.transform = `scaleX(${Math.max(0, -r)})`;
         if (id === 'rpm') note.textContent = raw == null ? '' : raw > 0 ? '作動中' : 'EV';
-        if (id === 'enginePower') {
-          const m = obd && enginePowerMethod(obd.supported);
-          note.textContent = m && m.id !== 'トルク' ? '推定' : '';
-        }
+        if (id === 'enginePower') note.textContent = info.estimated ? '推定' : '';
       } });
     }
     $('meter').append(box);
@@ -89,9 +87,11 @@ function build() {
 function draw() {
   const now = Date.now();
   const v = (pid) => poller?.get(pid, now) ?? null;
+  const method = obd && enginePowerMethod(obd.supported);
+  const info = { estimated: !!method && method.id !== 'トルク' };
   for (const u of updates) {
     const raw = obd ? METRICS[u.id].value(v, obd.supported) : null;
-    u.draw(toDisplay(METRICS[u.id], raw), raw);
+    u.draw(toDisplay(METRICS[u.id], raw), raw, info);
   }
   if (poller?.running && !busy) {
     if (poller.misses >= 5) status('error', '車両の応答なし');
@@ -106,11 +106,12 @@ let isDemo = false, busy = false, wanted = false, wakeLock = null;
 function status(state, text) {
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').dataset.state = state;
+  document.body.dataset.state = state;
 }
 function buttons() {
   $('connect').textContent = wanted ? '切断' : 'ユニットに接続';
   $('demo').hidden = wanted;
-  $('actions').hidden = wanted && $('diag').hidden && !busy; // 走行中は画面を広く使う
+  $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
 }
 async function keepAwake() {
@@ -143,10 +144,10 @@ async function startSession(t) {
   check();
   obd = next;
   poller = new Poller(obd, pids);
-  const missing = updates.filter((u) => {
-    const need = METRICS[u.id].pids(obd.supported);
+  const missing = [...new Set(updates.map((u) => u.id))].filter((id) => {
+    const need = METRICS[id].pids(obd.supported);
     return !need.length || need.some((p) => !obd.supported.has(p));
-  }).map((u) => METRICS[u.id].label);
+  }).map((id) => METRICS[id].label);
   const method = enginePowerMethod(obd.supported);
   $('info').textContent = [
     `対応項目 ${obd.supported.size}個`,
@@ -281,6 +282,7 @@ async function copy() {
 function show(diag) {
   $('diag').hidden = !diag;
   $('meter').hidden = diag;
+  $('cluster').hidden = diag;
   $('tab-diag').setAttribute('aria-pressed', diag);
   $('tab-meter').setAttribute('aria-pressed', !diag);
   if (diag) showLog();
@@ -302,6 +304,15 @@ $('connect').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) keepAwake(); });
 
+// 横画面の走行中はボタン類を隠し、タップで数秒だけ出す
+let menuTimer;
+$('cluster').onclick = () => {
+  clearTimeout(menuTimer);
+  const open = document.body.classList.toggle('menu');
+  if (open) menuTimer = setTimeout(() => document.body.classList.remove('menu'), 5000);
+};
+
 build();
+updates.push(...buildCluster($('cluster-svg')));
 setInterval(draw, 100);
 if (new URLSearchParams(location.search).has('demo')) $('demo').click();
