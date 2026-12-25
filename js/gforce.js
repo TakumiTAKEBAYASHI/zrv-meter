@@ -22,8 +22,11 @@ export function carG(acc, withGravity, refUp, screenAngle, ios) {
   const r = unit(right.map((v, i) => v - up[i] * dot(right, up)));
   if (!r) return null;
   const f = cross(up, r);
-  return { lat: (sign * dot(acc, r)) / 9.81, long: (sign * dot(acc, f)) / 9.81, vert: (sign * dot(acc, up)) / 9.81 };
+  return { lat: (sign * dot(acc, r)) / 9.81, long: (sign * dot(acc, f)) / 9.81, vert: (sign * dot(acc, up)) / 9.81, up };
 }
+
+// 上から見た回転の速さ（度/秒）。rotationRate の軸の並びは規格とiOSで違うことがあるので、両方を返す
+export const turnRates = ([a, b, c], up) => [dot([b, c, a], up), dot([a, b, c], up)];
 
 // 静止中に集めた加速度（m/s²）から、差し引くずれを求める。動いていたら null
 export function restBias(samples) {
@@ -138,6 +141,7 @@ export class GSensor {
     this.refUp = null;
     this.bias = loadBias(); // 端末座標なので、画面の向きを変えても使える
     this.samples = null; // 調整中だけ配列
+    this.turns = [0, 0, 0]; // 前回取り出してからの回転の合計2通りと、件数
     this.filter = new BumpFilter();
     this.heading = new HeadingLearner(loadYaw());
     this.ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
@@ -184,6 +188,13 @@ export class GSensor {
     try { localStorage.setItem(STORE_YAW, String(this.heading.yaw)); } catch { /* 今回だけ使う */ }
   }
 
+  // 前回からの平均の回転の速さ。なければ null
+  takeTurn() {
+    const [a, b, n] = this.turns;
+    this.turns = [0, 0, 0];
+    return n ? [a / n, b / n] : null;
+  }
+
   info() {
     if (this.state !== 'on') return 'Gメーター: 未使用';
     const deg = Math.round((this.heading.yaw * 180) / Math.PI);
@@ -200,6 +211,7 @@ export class GSensor {
     this.state = 'on';
     const now = Date.now();
     const r = e.rotationRate;
+    if (r && r.alpha != null) turnRates([r.alpha, r.beta, r.gamma], g.up).forEach((v, i) => { this.turns[i] += v; if (i) this.turns[2]++; });
     this.heading.motion(now, g, r && r.alpha != null ? [r.alpha, r.beta, r.gamma] : null);
     this.value = this.filter.push(now, this.heading.toCar(g));
   }

@@ -37,6 +37,9 @@ export class MapView {
     this.#redraw();
   }
 
+  // 線の元になる位置が変わった
+  refresh() { this.fitFor = null; this.#redraw(); }
+
   showAll(on) {
     this.all = on;
     this.#redraw();

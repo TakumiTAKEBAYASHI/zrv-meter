@@ -324,11 +324,16 @@ function stopRecording() {
 function record(now) {
   const { trip } = recorder;
   if (trip) {
-    if (demoGps && now - recorder.gpsAt >= 1000) recorder.place(demoGps.at(now - transport.start), now);
+    if (demoGps) {
+      const ms = now - transport.start;
+      const p = now - recorder.gpsAt >= 1000 && demoGps.at(ms);
+      if (p) recorder.place(p, now);
+      recorder.turn(() => demoGps.turn(ms), now);
+    } else recorder.turn(() => sensor.takeTurn(), now);
     if (poller) recorder.tick(poller.values, readG(), now);
   }
   $('rec').hidden = !trip;
-  const text = !trip ? '' : gpsProblem || (now - recorder.gpsAt > 10000 ? 'GPS待ち' : '');
+  const text = !trip ? '' : gpsProblem || (now - recorder.gpsAt > 10000 ? 'GPS待ち' : !isDemo && sensor.state === 'ask' ? 'Gメーターをタップで精度向上' : '');
   if ($('rec').lastChild.textContent !== text) $('rec').lastChild.textContent = text;
 }
 function showRecord() {
@@ -342,6 +347,7 @@ $('record').onclick = () => {
   $('message').textContent = '';
   if (!recOn) { stopRecording(); return; }
   navigator.storage?.persist?.().catch(() => {});
+  sensor.start(); // トンネルなどでの位置の推定に使う
   // 走り出してから聞かれないよう、位置情報の許可はここで済ませる
   if (navigator.geolocation) navigator.geolocation.getCurrentPosition(() => {}, gpsError, GEO);
   else $('message').textContent = 'このブラウザは位置情報に対応していないため、地図なしで記録します。';

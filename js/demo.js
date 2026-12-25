@@ -40,17 +40,43 @@ export function demoG(ms) {
 
 // デモ用のGPS。皇居のまわりのおおよその道を、デモの車速で進む
 const LOOP = [[35.6777, 139.7528], [35.6757, 139.757], [35.6785, 139.7603], [35.6822, 139.7617], [35.6862, 139.7622], [35.6898, 139.7607], [35.6904, 139.757], [35.6915, 139.7535], [35.6903, 139.7485], [35.6882, 139.7452], [35.6853, 139.7428], [35.682, 139.7436], [35.679, 139.7444], [35.6772, 139.7475]];
-const metres = (a, b) => Math.hypot(b[0] - a[0], (b[1] - a[1]) * 0.812) * 111320;
+const EAST = 111320 * 0.812;
+// 点をなめらかにつないだ道と、始点からの距離
+const ROAD = LOOP.flatMap((_, i) => {
+  const [a, b, c, d] = [-1, 0, 1, 2].map((k) => LOOP[(i + k + LOOP.length) % LOOP.length]);
+  return Array.from({ length: 30 }, (_, n) => { const t = n / 30; return [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)); });
+});
+const step = (i) => { const a = ROAD[i], b = ROAD[(i + 1) % ROAD.length]; return Math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * EAST); };
+const LENGTH = ROAD.reduce((s, _, i) => s + step(i), 0);
+function onRoad(s) {
+  let left = ((s % LENGTH) + LENGTH) % LENGTH, i = 0;
+  while (left > step(i)) { left -= step(i); i = (i + 1) % ROAD.length; }
+  const a = ROAD[i], b = ROAD[(i + 1) % ROAD.length], k = left / step(i);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
 export class DemoGps {
   constructor() { this.t = 0; this.gone = 0; }
+  #go(ms) { for (; this.t < ms / 1000; this.t += 0.1) this.gone += demoCar(this.t).speed / 36; }
+  // 本当の位置
+  truth(ms) {
+    this.#go(ms);
+    const [latitude, longitude] = onRoad(this.gone);
+    return { latitude, longitude };
+  }
+  // 測位した位置。50〜85秒はトンネル（測位なし）、125〜160秒はビル街（反射でずれる）
   at(ms) {
-    for (; this.t < ms / 1000; this.t += 0.1) this.gone += demoCar(this.t).speed / 36;
-    let left = this.gone;
-    for (let i = 0; ; i = (i + 1) % LOOP.length) {
-      const a = LOOP[i], b = LOOP[(i + 1) % LOOP.length], d = metres(a, b);
-      if (left <= d) return { latitude: a[0] + ((b[0] - a[0]) * left) / d, longitude: a[1] + ((b[1] - a[1]) * left) / d, accuracy: 5 };
-      left -= d;
-    }
+    const s = ms / 1000, p = this.truth(ms);
+    if (s >= 50 && s < 85) return null;
+    const off = s >= 125 && s < 160 ? 35 : 2;
+    return { latitude: p.latitude + (off * Math.sin(s * 0.9)) / 111320, longitude: p.longitude + (off * Math.cos(s * 0.37)) / EAST, accuracy: off > 2 ? 25 : 5 };
+  }
+  // 上から見た回転の速さ（度/秒、左回りが正）
+  turn(ms) {
+    this.#go(ms);
+    const face = (s) => { const a = onRoad(s - 6), b = onRoad(s + 6); return Math.atan2((b[1] - a[1]) * EAST, (b[0] - a[0]) * 111320); };
+    const d = face(this.gone + 5) - face(this.gone - 5);
+    const rate = (-Math.atan2(Math.sin(d), Math.cos(d)) * 180) / Math.PI / 10 * (demoCar(ms / 1000).speed / 3.6);
+    return [rate, 0];
   }
 }
 

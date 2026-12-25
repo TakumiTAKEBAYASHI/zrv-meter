@@ -34,6 +34,7 @@ async function list() {
       const facts = [clock(trip.end - trip.start), `${trip.km.toFixed(1)}km`, trip.gps ? '' : 'GPSなし', trip.demo ? 'デモ' : ''];
       open.append(el('strong', '', new Date(trip.start).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' })), el('span', '', facts.filter(Boolean).join('・')));
       open.onclick = async () => {
+        say('開いています…'); // 長い記録は、位置の補正に数秒かかる
         try { show(await store.load(trip.start)); } catch (e) { say(`開けませんでした（${e.message}）`); }
       };
       const remove = el('button', 'remove', '削除');
@@ -59,6 +60,8 @@ function show(log) {
   $('player').hidden = false;
   $('no-gps').hidden = play.places.length > 0;
   $('seek').max = play.duration;
+  $('fix').hidden = !play.fused;
+  $('fix').setAttribute('aria-pressed', !!play.fused);
   map.open(play);
   seek(0);
   setPlaying(true);
@@ -83,7 +86,7 @@ function draw() {
   $('seek').value = time;
   $('elapsed').textContent = `${clock(time)} / ${clock(play.duration)}`;
   const d = new Date(play.log.start + time);
-  $('now').textContent = `${d.toLocaleDateString('ja-JP')} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${play.log.demo ? '（デモ）' : ''}`;
+  $('now').textContent = `${d.toLocaleDateString('ja-JP')} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${play.log.demo ? '（デモ）' : ''}${play.estimated(time) ? '・GPSなし（推定）' : ''}`;
 }
 function seek(t) {
   time = Math.max(0, Math.min(play.duration, t));
@@ -120,6 +123,14 @@ $('rate').onchange = (e) => { rate = Number(e.target.value); };
 $('zoom-in').onclick = () => { map.zoomBy(1); $('whole').setAttribute('aria-pressed', map.all); };
 $('zoom-out').onclick = () => { map.zoomBy(-1); $('whole').setAttribute('aria-pressed', map.all); };
 $('whole').onclick = () => { map.showAll(!map.all); $('whole').setAttribute('aria-pressed', map.all); };
+// GPSのままの位置と見比べられるようにする
+$('fix').onclick = () => {
+  const on = $('fix').getAttribute('aria-pressed') !== 'true';
+  play.correct(on);
+  $('fix').setAttribute('aria-pressed', on);
+  map.refresh();
+  draw();
+};
 $('save').onclick = save;
 $('save-close').onclick = () => { $('save-panel').hidden = true; };
 $('file').onchange = async (e) => {

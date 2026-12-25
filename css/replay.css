@@ -26,7 +26,7 @@ body:has(#player:not([hidden])) { background: #050506; height: 100vh; height: 10
 .route .past { stroke: #e0231c; stroke-width: 5; }
 .route .here { fill: #e0231c; stroke: #fff; stroke-width: 3; paint-order: stroke; }
 .route .here.lost { fill: #8a94a3; }
-#now { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 7px; background: rgb(16 19 24 / .85); font-size: 14px; }
+#now { position: absolute; left: 8px; max-width: calc(100% - 78px); top: 8px; padding: 3px 9px; border-radius: 7px; background: rgb(16 19 24 / .85); font-size: 14px; }
 #credit { position: absolute; right: 0; bottom: 0; padding: 1px 6px; background: rgb(255 255 255 / .85); color: #222; font-size: 11px; }
 #credit a { color: #0b57a4; }
 #zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }

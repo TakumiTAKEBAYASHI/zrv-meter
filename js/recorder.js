@@ -1,8 +1,9 @@
 // 走行の記録。値・G・GPSを、この端末のブラウザ内（IndexedDB）に保存する。外部には送らない
-// 1行 = [開始からのミリ秒, 種類, ...]。種類: 数値=PID / 'g'=[左右, 前後] / 'p'=[緯度, 経度, 誤差m]
+// 1行 = [開始からのミリ秒, 種類, ...]。種類: 数値=PID / 'g'=[左右, 前後] / 'p'=[緯度, 経度, 誤差m] / 'y'=回転の速さ（度/秒、軸の並び2通り）
 const FLUSH_MS = 5000; // 途中で閉じられても、失うのはこの時間分まで
 const KEEP_MS = 1500; // 値が同じでも、この間隔では残す（受信が続いていたことが分かるように）
 const G_MS = 100;
+const TURN_MS = 200;
 const round = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, n]) => [k, round(n)])) : v);
 
@@ -64,6 +65,7 @@ export class Recorder {
     this.last = new Map();
     this.gAt = 0;
     this.gpsAt = 0;
+    this.turnAt = 0;
     this.kmAt = now;
     this.flushAt = now;
   }
@@ -89,6 +91,15 @@ export class Recorder {
     if (speed && now - speed.at < 3000) trip.km += (speed.value * Math.min(1000, now - this.kmAt)) / 3.6e6;
     this.kmAt = now;
     if (now - this.flushAt >= FLUSH_MS) this.flush(now);
+  }
+
+  // take: 前回からの平均の回転の速さを取り出す関数
+  turn(take, now = Date.now()) {
+    if (!this.trip || now - this.turnAt < TURN_MS - 10) return;
+    const y = take();
+    if (!y) return;
+    this.turnAt = now;
+    this.rows.push([now - this.trip.start, 'y', round(y[0]), round(y[1])]);
   }
 
   place({ latitude, longitude, accuracy }, now = Date.now()) {

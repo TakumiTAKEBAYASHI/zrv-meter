@@ -1,5 +1,6 @@
 // 記録した1回分の走行から、指定した時刻の値・G・位置を取り出す
 import { ttl } from './poller.js';
+import { fuse } from './track.js';
 
 const LOST_MS = 10000; // これより長くGPSが途切れたら、間を直線でつながない
 const BAD_M = 100; // 誤差がこれより大きい位置は使わない
@@ -27,7 +28,8 @@ export class Playback {
     this.supported = new Set(log.supported);
     this.pids = new Map();
     this.g = [];
-    this.places = [];
+    this.raw = []; // 測位したままの位置
+    this.turns = [];
     this.duration = 0;
     const ok = (v) => number(v) || (v && typeof v === 'object' && Object.values(v).every((n) => n === null || number(n)));
     for (const r of log.rows) {
@@ -38,10 +40,26 @@ export class Playback {
         this.pids.get(r[1]).push(r);
       } else if (!number(r[2]) || !number(r[3])) continue;
       else if (r[1] === 'g') this.g.push(r);
-      else if (r[1] === 'p' && Math.abs(r[2]) < 85 && !(r[4] > BAD_M)) this.places.push(r);
+      else if (r[1] === 'y') this.turns.push(r);
+      else if (r[1] === 'p' && Math.abs(r[2]) < 85) this.raw.push(r);
       this.duration = Math.max(this.duration, r[0]);
     }
-    for (const list of [...this.pids.values(), this.g, this.places]) list.sort((a, b) => a[0] - b[0]);
+    for (const list of [...this.pids.values(), this.g, this.raw, this.turns]) list.sort((a, b) => a[0] - b[0]);
+    const fused = fuse(this.raw, this.pids.get(0x0d) ?? [], this.turns);
+    this.raw = this.raw.filter((p) => !(p[4] > BAD_M));
+    this.fused = fused?.places.length ? fused.places : null;
+    this.gyro = !!fused?.gyro;
+    this.correct(true);
+  }
+
+  // 補正後の位置を使うか、測位のままを使うか
+  correct(on) { this.places = (on && this.fused) || this.raw; }
+
+  // GPSが途切れていて、車速などから推定している時刻か
+  estimated(t) {
+    if (this.places !== this.fused) return false;
+    const r = this.raw[before(this.raw, t)];
+    return !r || t - r[0] > 5000;
   }
 
   value(pid, t) {

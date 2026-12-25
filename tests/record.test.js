@@ -30,6 +30,7 @@ test('記録した値を、同じ時刻に同じ値として再生できる', as
   const kw = METRICS.hybridPower.value((pid) => p.value(pid, 9000), p.supported);
   assert.ok(Math.abs(kw - 0.816) < 0.001);
   assert.ok(Math.abs(p.motion(10040).lat - 0.1) < 1e-9);
+  p.correct(false);
   assert.ok(Math.abs(p.place(10500).lat - (35 + 10500 / 1e7)) < 1e-9); // 測位の間はなめらかに動く
   assert.ok(Math.abs(p.place(10500).heading) < 1e-6); // 北向き
   assert.ok(Math.abs(m.trip.km - (28.5 * 20) / 3600) < 0.005, String(m.trip.km));
@@ -67,7 +68,7 @@ test('地図の座標が、OSMのタイル番号の計算と合う', () => {
   const [x, y] = project(35.6812, 139.7671, 15); // 東京駅
   assert.deepEqual([Math.floor(x / 256), Math.floor(y / 256)], [29105, 12903]);
   const gps = new DemoGps();
-  const points = Array.from({ length: 400 }, (_, i) => { const c = gps.at(i * 1000); return [i * 1000, 'p', c.latitude, c.longitude]; });
+  const points = Array.from({ length: 400 }, (_, i) => { const c = gps.truth(i * 1000); return [i * 1000, 'p', c.latitude, c.longitude]; });
   const f = fit(points, 270, 300);
   for (const q of points) {
     const [px, py] = project(q[2], q[3], f.zoom);
