@@ -194,12 +194,16 @@ export function buildCluster(svg) {
       line.classList.toggle('warn', raw != null && warn(raw));
     });
   };
-  // 電池アイコン。中の塗りも残量に合わせて伸びる
-  const battery = S('g', { class: 'battery', role: 'img', 'aria-label': METRICS.soc.label });
-  const cell = S('rect', { x: 37, y: 341, width: 30, height: 12, rx: 1.5, class: 'cell' });
-  battery.append(S('rect', { x: 33, y: 337, width: 38, height: 20, rx: 4.5, class: 'case' }), S('rect', { x: 73, y: 343, width: 4, height: 8, rx: 1.5, class: 'cell' }), cell);
-  on('soc', (_, raw) => cell.setAttribute('width', 30 * clamp((raw ?? 0) / 100)));
+  const icon = (id, x, y, solid, line) => {
+    const g = S('g', { class: 'icon', role: 'img', 'aria-label': METRICS[id].label, transform: `translate(${x} ${y})` });
+    g.append(S('path', { d: solid, class: 'solid' }), S('path', { d: line, class: 'line' }));
+    return g;
+  };
+  // 車のバッテリー（端子2つと −/＋）
+  const battery = icon('soc', 33, 332, 'M5,0H13V5H5ZM27,0H35V5H27Z', 'M3,6H37Q39,6 39,8V27Q39,29 37,29H3Q1,29 1,27V8Q1,6 3,6ZM6,17.5H15M25,17.5H34M29.5,13V22');
+  // 給油機
+  const pump = icon('fuelLevel', 936, 330, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
   side('soc', false, 'F', 'E', 0, 100, () => false, battery);
-  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, S('text', { x: 966, y: 354, class: 'small end' }, '燃料'));
+  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, pump);
   return updates;
 }
