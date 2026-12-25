@@ -26,7 +26,7 @@
 <script type="module">
 import { buildCar } from './js/car.js';
 const cars = ['big', 'small'].map((id) => buildCar(document.getElementById(id)));
-const names = { tail: 'テールランプ', brake: 'ブレーキランプ', head: 'ヘッドライト', high: 'ハイビーム', left: '左ウインカー', right: '右ウインカー' };
+const names = { tail: 'テールランプ', brake: 'ブレーキランプ', head: 'ヘッドライト', high: 'ハイビーム', left: '左ウインカー', right: '右ウインカー', back: 'バックランプ' };
 const on = {};
 for (const [id, name] of Object.entries(names)) {
   const b = document.createElement('button');

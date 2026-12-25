@@ -11,7 +11,8 @@ const half = (id) => `<g id="${id}">
   <path d="M622,143Q490,143 432,158Q408,164 394,190L352,277Q470,295 622,295Z" fill="#0b0d10"/>
   <path d="M622,197Q520,196 452,205Q424,198 404,212L362,272Q480,287 622,287Z" fill="url(#car-glass)"/>
   <path d="M344,280V322L352,392L372,524H622" class="car-seam"/>
-  <path d="M518,364Q470,370 438,369Q500,384 530,444H622V364Z" fill="#8f99a5" opacity=".45"/>
+  <path d="M518,363Q506,384 540,444H622V363Z" fill="#8f99a5" opacity=".4"/>
+  <path d="M474,370Q440,392 430,424Q436,434 456,420Q500,392 518,366Z" fill="#8f99a5" opacity=".55"/>
   <path d="M352,478Q480,492 622,490V524H372Z" fill="#aab3bd" opacity=".55"/>
   <path d="M288,560Q292,532 330,529L622,527" class="car-seam"/>
   <path d="M300,590Q440,604 622,604V624H430L400,611H322Z" fill="#9da7b2" opacity=".6"/>
@@ -23,26 +24,33 @@ const half = (id) => `<g id="${id}">
   <path d="M345,325L498,340L506,350L420,350L349,356Z" fill="#59616b" opacity=".6"/>
 </g>`;
 
-const OUTER = 'M296,328Q296,352 308,359L341,366';
-const INNER = 'M351,372Q372,369 388,361Q396,357 412,358L474,359';
-const TURN = ['M304,316L339,325', 'M303,375L342,383'];
+// 点灯する部分の形。実車の点灯写真に合わせてある
+const TAIL = [
+  'M296,324L301,325Q301,350 309,354L340,359V371L303,368Q293,364 292,350Z', // 外側のL字
+  'M348,367L357,365L391,356L401,354H473L476,361L402,363L392,366L359,378L349,379Z', // 内側へ伸びる線
+];
+const BRAKE = ['M296,372L339,376L343,387L301,381Z']; // 外側ランプの一番下の列
+const BRAKE_CELLS = 'M302,375.5L309,376.2M314,377L320,377.8M324,378.4L330,379.4M333,380L338,382';
+const TURN = ['M301,313L338,322.5L338.5,328L300,319Z']; // 外側ランプの上端
+const BACK = ['M434,340L468,342.5L469,348L436,346Z']; // 内側ランプの上（バックランプ）
+const TOP = ['M570,149H672V155H570Z']; // 屋根の下のブレーキランプ
 // 太さの違う薄い線を重ねて、にじむ光にする
-const light = (cls, paths, width, reach) => `<g class="car-light ${cls}">${
-  Array.from({ length: 7 }, (_, i) => paths.map((d) => `<path d="${d}" class="halo" stroke-width="${width + (reach * (7 - i)) / 7}"/>`).join('')).join('')
-}${paths.map((d) => `<path d="${d}" stroke-width="${width}"/>`).join('')}</g>`;
+const light = (cls, shapes, reach) => `<g class="car-light ${cls}">${
+  Array.from({ length: 7 }, (_, i) => shapes.map((d) => `<path d="${d}" class="halo" stroke-width="${(reach * (7 - i)) / 7}"/>`).join('')).join('')
+}${shapes.map((d) => `<path d="${d}" class="core"/>`).join('')}${shapes === BRAKE ? `<path d="${BRAKE_CELLS}" class="cells"/>` : ''}</g>`;
 const mirror = (inner) => `<g transform="translate(1242 0) scale(-1 1)">${inner}</g>`;
 // 幅の違う光を重ねて、縁をやわらかくする
 const beam = Array.from({ length: 14 }, (_, i) => i * 7).map((n) => `<path d="M${330 + n / 3},470L${70 + n},${150 - n}L${430 - n},${20 + n / 2}L${520 - n / 3},300Z"/>`).join('');
 
-export const LAMPS = ['tail', 'brake', 'head', 'high', 'left', 'right'];
+export const LAMPS = ['tail', 'brake', 'head', 'high', 'left', 'right', 'back'];
 
 export function buildCar(svg) {
   svg.setAttribute('viewBox', VIEW);
   svg.setAttribute('role', 'img');
   svg.classList.add('car');
   const id = `car-half-${Math.random().toString(36).slice(2, 8)}`;
-  const reds = light('tail', [OUTER, INNER], 9, 26);
-  const brakes = light('brake', [OUTER], 15, 70);
+  const both = light('tail', TAIL, 22) + light('back', BACK, 44) + light('brake', BRAKE, 52);
+  const unlit = `<path d="${TAIL.join('')}" fill="#5d1519"/><path d="${BRAKE[0]}" fill="#34383e"/><path d="${BACK[0]}" fill="#7b848f"/>`;
   svg.innerHTML = `<defs>
     <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1f4f7"/><stop offset=".75" stop-color="#d9dfe5"/><stop offset="1" stop-color="#a9b2bd"/></linearGradient>
     <linearGradient id="car-glass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2b323b"/><stop offset="1" stop-color="#5b6673"/></linearGradient>
@@ -59,8 +67,8 @@ export function buildCar(svg) {
   <path d="M612,304H650L646,329H616Z" transform="translate(-10 0)" fill="#c3cad2" stroke="#7d8793" stroke-width="3"/>
   <rect x="552" y="379" width="138" height="70" rx="5" fill="#f7f8f9" stroke="#77818d" stroke-width="3"/>
   <path d="M552,152H690" stroke="#5a1113" stroke-width="8"/>
-  ${reds}${mirror(reds)}${brakes}${mirror(brakes)}${light('brake', ['M552,152H690'], 9, 46)}
-  ${light('left', TURN, 9, 60)}${mirror(light('right', TURN, 9, 60))}`;
+  ${unlit}${mirror(unlit)}${both}${mirror(both)}${light('brake', TOP, 40)}
+  ${light('left', TURN, 52)}${mirror(light('right', TURN, 52))}`;
   return {
     // 例: set({ tail: true, brake: false }) 。省略したランプは消灯
     set(on) {
