@@ -145,7 +145,7 @@ export function buildCluster(svg, g) {
     const value = S('text', { x: x + w - 38, y: y - 10, class: 'value end', 'font-size': 46 });
     const unit = S('text', { x: x + w, y: y - 10, class: 'unit end' });
     const note = S('text', { x, y: y - 12, class: 'small' });
-    add(S('text', { x, y: y - 47, class: 'label' }, METRICS[id].label), note, value, unit,
+    add(S('text', { x, y: y - 46, class: 'caption' }, METRICS[id].label), note, value, unit,
       S('rect', { x, y, width: w, height: h, rx: 4, class: 'groove' }));
     const zero = both ? x + w / 2 : x;
     const span = both ? w / 2 : w;
