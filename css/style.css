@@ -54,6 +54,10 @@ nav button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shado
 .tile .unit { margin-left: 2px; font-size: 12px; }
 
 #diag { flex: 1; padding: 12px 0; }
+#lamp-panel { margin: 12px 0; padding: 14px; border-radius: 10px; background: var(--panel); }
+#lamp-text { font-size: 17px; white-space: pre-line; }
+#lamp-panel .row { margin-bottom: 0; }
+#lamp-stop { background: var(--track); }
 #diag h2 { margin: 20px 0 8px; font-size: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }

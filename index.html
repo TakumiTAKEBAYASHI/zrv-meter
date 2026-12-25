@@ -24,8 +24,16 @@
   <p id="info">接続すると、使える項目を調べられます。</p>
   <div class="row">
     <button id="scan" disabled>対応項目を調べる</button>
+    <button id="lamp" disabled>ランプ信号を調べる</button>
     <button id="copy">結果をコピー</button>
   </div>
+  <section id="lamp-panel" hidden>
+    <p id="lamp-text" role="status"></p>
+    <div class="row">
+      <button id="lamp-next" class="primary">記録する</button>
+      <button id="lamp-stop">中止</button>
+    </div>
+  </section>
   <table hidden><thead><tr><th>PID</th><th>項目</th><th>値</th><th>生データ</th></tr></thead><tbody id="pids"></tbody></table>
   <h2>通信ログ</h2>
   <textarea id="log" readonly rows="14" aria-label="通信ログ"></textarea>
