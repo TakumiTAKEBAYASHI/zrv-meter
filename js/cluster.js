@@ -93,7 +93,7 @@ export function buildCluster(svg, g) {
   // ---- 走行状態 ----
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
-  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(789 127) scale(.15)' });
+  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(857 183.5) scale(.075)' });
   // 太さの違う薄い線を重ねて、にじむ光にする
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
