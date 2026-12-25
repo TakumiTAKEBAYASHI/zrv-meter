@@ -149,3 +149,6 @@ footer.quiet { display: none; }
   .lamps.blink { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { .fill, .power, .side-fill { transition: none; } }
+.center { cursor: pointer; }
+.center > g { transition: opacity .2s; }
+.center > .away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; }

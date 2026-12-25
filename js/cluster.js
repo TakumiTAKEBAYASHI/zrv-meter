@@ -101,9 +101,8 @@ export function buildCluster(svg, g, lampState) {
   mode.append(S('path', { d: EV, class: 'body' }));
   mode.style.display = 'none';
   add(mode);
-  // ---- 後ろから見た車（右上） ----
-  const carBox = S('svg', { x: 782, y: 90, width: 230, height: 139, 'aria-label': '車のランプ' });
-  add(carBox);
+  // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
+  const carBox = S('svg', { x: 384, y: 331, width: 232, height: 141, 'aria-label': '車のランプ' });
   const car = buildCar(carBox);
   let carShown = '';
   const drawCar = () => {
@@ -245,14 +244,35 @@ export function buildCluster(svg, g, lampState) {
   for (const x of [346, 654]) add(S('rect', { x: x - 1, y: 290, width: 2, height: 180, fill: 'url(#sep)' }));
 
   // ---- 中央下の項目 ----
+  const grid = S('g');
   c.grid.slice(0, 6).forEach((id, i) => {
     if (!METRICS[id]) return;
     const x = 360 + (i % 2) * 143, y = 366 + Math.floor(i / 2) * 42;
     const value = S('text', { x: x + 107, y, class: 'value end', 'font-size': 24 });
     const unit = S('text', { x: x + 110, y, class: 'tiny' });
-    add(S('text', { x, y, class: 'tiny' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
+    grid.append(S('text', { x, y, class: 'tiny' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
     on(id, (d) => { value.textContent = d.text; unit.textContent = d.unit; });
   });
+  // タップで車両情報と車のアイコンを切り替える。選んだほうを次回も使う
+  const STORE = 'zrv-center';
+  const center = S('g', { class: 'center' });
+  const carGroup = S('g');
+  carGroup.append(carBox);
+  center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), grid, carGroup);
+  const showCenter = (car) => {
+    grid.classList.toggle('away', car);
+    carGroup.classList.toggle('away', !car);
+  };
+  let carOn = false;
+  try { carOn = localStorage.getItem(STORE) === 'car'; } catch { /* 保存が使えなくても切り替えはできる */ }
+  showCenter(carOn);
+  center.addEventListener('click', (e) => {
+    e.stopPropagation();
+    carOn = !carOn;
+    showCenter(carOn);
+    try { localStorage.setItem(STORE, carOn ? 'car' : 'info'); } catch { /* 同上 */ }
+  });
+  add(center);
 
   // ---- 左右のバッテリー残量計・燃料計 ----
   const side = (id, flip, top, bottom, from, to, warn, mark) => {
