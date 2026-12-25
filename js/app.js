@@ -350,22 +350,32 @@ const resultText = () => [
   $('info').textContent, ...scanResult, '', lampResult, '', logText(),
 ].join('\n');
 
-// 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする
-async function save() {
-  const file = new File(['\uFEFF', resultText()], `zrv-meter_${stamp()}.txt`, { type: 'text/plain' });
-  if (!navigator.canShare?.({ files: [file] })) {
-    await copy();
-    $('save').textContent = '保存できないためコピーしました';
-  } else {
-    try {
-      await navigator.share({ files: [file] });
-      $('save').textContent = '共有しました';
-    } catch (e) {
-      if (e.name === 'AbortError') return; // 共有画面を閉じただけ
-      $('save').textContent = '保存できません。コピーを使ってください';
-    }
+// 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする。
+// 共有を呼んでも何も起きないブラウザがあるので、別の方法も必ず一緒に出す
+let saveUrl = '';
+function save() {
+  const name = `zrv-meter_${stamp()}.txt`;
+  const file = new File(['\uFEFF', resultText()], name, { type: 'text/plain' });
+  URL.revokeObjectURL(saveUrl);
+  saveUrl = URL.createObjectURL(file);
+  $('save-link').href = saveUrl;
+  $('save-link').download = name;
+  $('save-panel').hidden = false;
+  const other = '「別の方法で保存」か「結果をコピー」を使ってください。';
+  let able = false;
+  try { able = navigator.canShare?.({ files: [file] }) ?? false; } catch { /* 非対応 */ }
+  if (!able) {
+    $('save-text').textContent = `このブラウザは共有画面に対応していません。\n${other}`;
+    return;
   }
-  setTimeout(() => { $('save').textContent = '結果をファイルに保存'; }, 4000);
+  $('save-text').textContent = `共有画面を開いています…\n出てこない場合は、${other}`;
+  navigator.share({ files: [file] }).then(
+    () => { $('save-text').textContent = '共有画面での操作が終わりました。'; },
+    (e) => {
+      if (e.name === 'AbortError') $('save-panel').hidden = true; // 共有画面を閉じただけ
+      else $('save-text').textContent = `共有画面を開けませんでした（${e.name}）。\n${other}`;
+    },
+  );
 }
 
 async function copy() {
@@ -397,6 +407,7 @@ $('tab-diag').onclick = () => show(true);
 $('scan').onclick = scan;
 $('copy').onclick = copy;
 $('save').onclick = save;
+$('save-close').onclick = () => { $('save-panel').hidden = true; };
 $('demo').onclick = () => connect(new DemoTransport(), true);
 $('connect').onclick = () => {
   if (wanted) return disconnect();
