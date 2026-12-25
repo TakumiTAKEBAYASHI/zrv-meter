@@ -10,6 +10,7 @@ const LAMBDA = 0x34;
 export const ENGINE_POWER_METHODS = [
   { id: 'トルク', pids: [0x62, 0x63, 0x0c], kw: (v) => ((v(0x62) / 100) * v(0x63) * v(0x0c)) / 9549 },
   { id: '燃料流量', pids: [0x5e, 0x0c], kw: (v, e) => ((v(0x5e) * FUEL_G_PER_L) / 3600) * LHV_KJ_PER_G * e.efficiency },
+  { id: '空気量', pids: [0x66, 0x0c], kw: (v, e) => (v(0x66) / AFR) * LHV_KJ_PER_G * e.efficiency },
   { id: '空気量', pids: [0x10, 0x0c], kw: (v, e) => (v(0x10) / AFR) * LHV_KJ_PER_G * e.efficiency },
   {
     id: '負荷', pids: [0x43, 0x0c],

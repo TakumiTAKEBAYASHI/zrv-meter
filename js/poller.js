@@ -1,7 +1,7 @@
 // 表示に必要な項目だけを繰り返し読む。変化の速い項目は毎回、遅い項目は順番に
 import { PIDS } from './pids.js';
 
-const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x34, 0x43, 0x49]);
+const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49]);
 const FAST_TTL = 3000;
 const SLOW_TTL = 20000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,7 +13,11 @@ export class Poller {
     this.fast = usable.filter((p) => FAST.has(p));
     this.slow = usable.filter((p) => !FAST.has(p));
     this.values = new Map();
-    this.turn = 0;
+    this.groups = obd.routes.map((r) => ({
+      fast: this.fast.filter((p) => r.pids.includes(p)),
+      slow: this.slow.filter((p) => r.pids.includes(p)),
+      turn: 0,
+    }));
     this.rate = 0;
     this.misses = 0;
   }
@@ -24,11 +28,17 @@ export class Poller {
   }
 
   async cycle() {
-    const room = this.obd.batch ? Math.max(1, 6 - (this.fast.length % 6 || 6)) : 1;
-    const extra = [];
-    for (let i = 0; i < Math.min(room, this.slow.length); i++) extra.push(this.slow[this.turn++ % this.slow.length]);
+    const max = this.obd.batch ? this.obd.maxBatch : 1;
+    const ask = [];
+    for (const g of this.groups) {
+      // 1回の問い合わせの空きに、遅い項目を順番に入れる
+      const used = g.fast.length % max;
+      const room = Math.min(g.slow.length, g.fast.length && !used ? 1 : max - used);
+      ask.push(...g.fast);
+      for (let i = 0; i < room; i++) ask.push(g.slow[g.turn++ % g.slow.length]);
+    }
     const began = Date.now();
-    const got = await this.obd.read([...this.fast, ...extra]);
+    const got = await this.obd.read(ask);
     const at = Date.now();
     for (const [pid, bytes] of got) this.values.set(pid, { value: PIDS[pid].decode(bytes), at });
     this.misses = got.size ? 0 : this.misses + 1;

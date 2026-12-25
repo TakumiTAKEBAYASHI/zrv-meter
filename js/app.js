@@ -151,6 +151,7 @@ async function startSession(t) {
   $('info').textContent = [
     `対応項目 ${obd.supported.size}個`,
     `応答ECU ${obd.byEcu.size}個`,
+    `問い合わせ先 ${obd.routes.map((r) => r.header).join('・')}`,
     `まとめ読み ${obd.batch ? '可' : '不可'}`,
     `エンジン出力の算出: ${method?.id ?? '不可'}`,
     missing.length ? `非対応: ${missing.join('、')}` : '',

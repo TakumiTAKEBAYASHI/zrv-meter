@@ -6,15 +6,17 @@ import { Poller } from '../js/poller.js';
 import { PIDS } from '../js/pids.js';
 import { METRICS, enginePowerMethod, toDisplay } from '../js/metrics.js';
 
-const WANT = [0x0c, 0x0d, 0x62, 0x63, 0x9a, 0x5b, 0x05, 0x2f];
+const WANT = [0x0c, 0x0d, 0x66, 0x34, 0x9a, 0x5b, 0x05, 0x2f];
 const car = () => ({ speed: 60, rpm: 3000, torque: 50, kw: -20, soc: 50, coolant: 80 });
 async function setup(options) {
-  const obd = new Obd(new ElmSession(new DemoTransport({ latency: 1, car, ...options })));
+  let full = 0;
+  const log = (t) => { if (t.includes('BUFFER FULL')) full++; };
+  const obd = new Obd(new ElmSession(new DemoTransport({ latency: 1, car, ...options }), log));
   await obd.init();
   await obd.optimize(WANT);
   const poller = new Poller(obd, WANT);
   for (let i = 0; i < 5; i++) await poller.cycle();
-  return { obd, poller, v: (p) => poller.get(p) };
+  return { obd, poller, v: (p) => poller.get(p), overflow: () => full };
 }
 
 test('単一フレーム（29bit / 11bit）', () => {
@@ -39,14 +41,16 @@ test('9Aの対応ビットがなければ値なし', () => {
 });
 
 for (const [name, options, batch] of [
-  ['29bit・まとめ読み', {}, true],
+  ['ZR-V（6つのECU）', {}, true],
+  ['個別の問い合わせに答えない車', { physical: false }, true],
   ['29bit・まとめ読み非対応ユニット', { batch: false }, false],
   ['11bit', { bits: 11 }, true],
 ]) {
   test(`接続から表示値まで: ${name}`, async () => {
-    const { obd, v } = await setup(options);
+    const { obd, v, overflow } = await setup(options);
     assert.equal(obd.batch, batch);
-    assert.equal(obd.ecu, options.bits === 11 ? '7E8' : '18DAF101');
+    assert.deepEqual(obd.routes.map((r) => r.header), options.bits === 11 ? ['7E0'] : options.physical === false ? ['DB33F1'] : ['DA10F1', 'DA01F1']);
+    assert.equal(overflow(), 0);
     assert.equal(METRICS.speed.value(v), 60);
     assert.equal(METRICS.rpm.value(v), 3000);
     assert.ok(Math.abs(METRICS.enginePower.value(v, obd.supported) - 28.6) < 0.1); // 91N·m×3000rpm
@@ -57,14 +61,14 @@ for (const [name, options, batch] of [
 }
 
 test('非対応の項目は 0 ではなく -- になる', async () => {
-  const { obd, v } = await setup({ omit: [0x62, 0x9a] });
+  const { obd, v } = await setup({ omit: [0x66, 0x43, 0x9a] });
   assert.equal(enginePowerMethod(obd.supported), null);
   assert.equal(METRICS.enginePower.value(v, obd.supported), null);
   assert.equal(toDisplay(METRICS.hybridPower, METRICS.hybridPower.value(v)).text, '--');
 });
 
 test('空気量からの推定。燃料カット中は 0', async () => {
-  const opts = (lambda) => ({ omit: [0x62, 0x63], extra: [0x10, 0x34], car: () => ({ ...car(), maf: 20, lambda }) });
+  const opts = (lambda) => ({ omit: [0x66], extra: [0x10], car: () => ({ ...car(), maf: 20, lambda }) });
   const run = async (lambda) => {
     const obd = new Obd(new ElmSession(new DemoTransport({ latency: 1, ...opts(lambda) })));
     await obd.init();
@@ -85,6 +89,30 @@ test('ZR-Vの実測値: 263.16V・3.1A → 1.1馬力', () => {
   assert.deepEqual(hv, { volts: 263.15625, amps: 3.1 });
   const d = toDisplay({ ...METRICS.hybridPower, digits: 1 }, METRICS.hybridPower.value(() => hv));
   assert.deepEqual(d, { text: '1.1', unit: 'PS' });
+});
+
+test('トルクを返す車ではトルクから計算する', async () => {
+  const obd = new Obd(new ElmSession(new DemoTransport({ latency: 1, extra: [0x62, 0x63] })));
+  await obd.init();
+  assert.equal(enginePowerMethod(obd.supported).id, 'トルク');
+});
+
+test('診断で他のECUの項目を読んだ後も、通常の読み取りに戻れる', async () => {
+  const { obd, poller } = await setup();
+  assert.ok(await obd.readRaw(0x49)); // ECU 07 だけが持つ項目
+  poller.values.clear();
+  await poller.cycle();
+  assert.equal(poller.get(0x0d), 60);
+  assert.ok(poller.get(0x9a));
+});
+
+test('実車ログ: バッファあふれで途切れた応答から誤った値を作らない', () => {
+  const m = parseMessages(['18DAF110100E410D000C1770', '18DAF101100F410D000C1774', '18DAF1102143003B347F367F',
+    '18DAF11022FE555555555555', '18DAF101219A070043B1FF88', '18DAF10122054D5555555555', '18DAF10', 'BUFFER FULL']);
+  assert.equal(m.length, 2);
+  const got = splitPids(m.find((x) => x.ecu === '18DAF101').bytes);
+  assert.equal(PIDS[0x05].decode(got.get(0x05)), 37);
+  assert.deepEqual(PIDS[0x9a].decode(got.get(0x9a)), { volts: 270.765625, amps: -12 });
 });
 
 test('古い値は表示しない', async () => {

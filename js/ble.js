@@ -9,7 +9,9 @@ const SERVICES = [
 ];
 
 const KNOWN_CHARS = ['fff1', 'fff2', 'ffe1', '2af0', '2af1'].map(u);
-const known = (c) => (KNOWN_CHARS.includes(c.uuid) ? 0 : 1);
+// Bluefyは「FFF0」のような短い形式で返すのでそろえる
+const full = (id) => (id.length === 4 ? u(id.toLowerCase()) : id.toLowerCase());
+const known = (c) => (KNOWN_CHARS.includes(full(c.uuid)) ? 0 : 1);
 
 const withTimeout = (p, ms, what) => {
   let t;
@@ -58,7 +60,7 @@ export class BleTransport {
   }
 
   #rank(s) {
-    const i = this.services.indexOf(s.uuid);
+    const i = this.services.indexOf(full(s.uuid));
     return i < 0 ? 99 : i;
   }
 

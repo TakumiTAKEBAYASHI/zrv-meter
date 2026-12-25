@@ -1,5 +1,5 @@
 // 車なしで試すための仮想ユニット。実機と同じ通信経路を通す
-import { hex2 } from './pids.js';
+import { PIDS, hex2 } from './pids.js';
 
 const w16 = (n) => { const v = Math.round(n) & 0xffff; return [v >> 8, v & 255]; };
 const pct = (n) => [Math.round((n * 255) / 100)];
@@ -17,17 +17,28 @@ export function demoCar(t) {
   return { speed, rpm, torque, kw, soc: 52 + 9 * Math.cos((t / 40) * 2 * Math.PI), coolant: 82 };
 }
 
+// 実車（ZR-V e:HEV）で確認したECUごとの対応項目
+const ZRV = {
+  '18DAF1EF': [0x04, 0x0c, 0x0d, 0x11, 0x42],
+  '18DAF107': [0x04, 0x0c, 0x0d, 0x11, 0x1f, 0x42, 0x49, 0x5b],
+  '18DAF110': [0x04, 0x0b, 0x0c, 0x0d, 0x11, 0x1f, 0x2f, 0x33, 0x34, 0x42, 0x43, 0x5b, 0x66],
+  '18DAF101': [0x04, 0x05, 0x0c, 0x0d, 0x11, 0x1f, 0x42, 0x5b, 0x9a],
+  '18DAF102': [0x04, 0x05, 0x0c, 0x0d, 0x11, 0x1f, 0x42],
+  '18DAF106': [0x04, 0x05, 0x0c, 0x0d, 0x11, 0x1f, 0x42],
+};
+const BUFFER_SIZE = 256;
+
 export class DemoTransport {
-  constructor({ latency = 45, batch = true, bits = 29, omit = [], extra = [], car = demoCar } = {}) {
-    Object.assign(this, { latency, batch, bits, car });
+  constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar } = {}) {
+    Object.assign(this, { latency, batch, bits, physical, car });
     this.onData = () => {};
     this.start = Date.now();
     this.header = null;
-    const all = [0x04, 0x05, 0x0c, 0x0d, 0x0f, 0x11, 0x2f, 0x42, 0x46, 0x49, 0x5b, 0x62, 0x63, 0x9a];
-    const main = [...all.filter((p) => !omit.includes(p)), ...extra];
-    this.ecus = bits === 29
-      ? { '18DAF10E': [0x0c, 0x0d], '18DAF101': main }
-      : { '7E9': [0x0c, 0x0d], '7E8': main };
+    const ecus = bits === 29 ? ZRV : { '7E9': [0x0c, 0x0d], '7E8': [0x05, 0x0c, 0x0d, 0x2f, 0x34, 0x5b, 0x66, 0x9a] };
+    this.ecus = Object.fromEntries(Object.entries(ecus).map(([ecu, list]) => {
+      const more = ecu === '18DAF110' || ecu === '7E8' ? extra : [];
+      return [ecu, [...list.filter((p) => !omit.includes(p)), ...more]];
+    }));
   }
 
   async write(text) {
@@ -48,14 +59,18 @@ export class DemoTransport {
     if (this.proto !== '0' && this.proto !== (this.bits === 29 ? '7' : '6')) return 'NO DATA';
     const pids = cmd.slice(2).match(/../g).map((h) => parseInt(h, 16));
     if (pids.length > 1 && !this.batch) return '?';
-    const target = { DA01F1: '18DAF101', DA0EF1: '18DAF10E', '7E0': '7E8', '7E1': '7E9' }[this.header];
+    const h = this.header;
+    const target = h?.startsWith('DA') ? `18DAF1${h.slice(2, 4)}` : /^7E/.test(h ?? '') ? `7E${Number(h[2]) + 8}` : null;
+    if (target && !this.physical) return 'NO DATA';
     const lines = [];
     for (const [ecu, list] of Object.entries(this.ecus)) {
       if (target && target !== ecu) continue;
       const body = pids.flatMap((p) => this.#data(p, list));
       if (body.length) lines.push(...this.#frames(ecu, [0x41, ...body]));
     }
-    return lines.length ? lines.join('\r') : 'NO DATA';
+    const text = lines.join('\r');
+    if (text.length > BUFFER_SIZE) return `${text.slice(0, BUFFER_SIZE)}\rBUFFER FULL`;
+    return text || 'NO DATA';
   }
 
   #data(pid, list) {
@@ -68,15 +83,17 @@ export class DemoTransport {
     }
     if (!list.includes(pid)) return [];
     const c = this.car((Date.now() - this.start) / 1000);
+    const maf = c.maf ?? (((c.torque / 100) * 182 * c.rpm) / 9549 / (43.5 * 0.36)) * 14.7;
     const volts = 252 - c.kw * 0.2;
     const d = {
       0x04: () => pct(c.torque), 0x05: () => [c.coolant + 40], 0x0c: () => w16(c.rpm * 4),
       0x0d: () => [Math.round(c.speed)], 0x0f: () => [58], 0x11: () => pct(c.torque * 0.8),
-      0x10: () => w16(c.maf * 100), 0x34: () => [...w16(Math.min(65535, c.lambda * 32768)), 128, 0],
+      0x10: () => w16(maf * 100), 0x66: () => [1, ...w16(maf * 32), 0, 0],
+      0x34: () => [...w16(Math.min(65535, (c.lambda ?? 1) * 32768)), 128, 0],
       0x2f: () => pct(64), 0x42: () => w16(14100), 0x46: () => [48], 0x49: () => pct(20 + c.torque * 0.6),
       0x5b: () => pct(c.soc), 0x62: () => [Math.round(c.torque) + 125], 0x63: () => w16(182),
       0x9a: () => [7, 0, ...w16(volts * 64), ...w16((c.kw * 10000) / volts)],
-    }[pid]();
+    }[pid]?.() ?? Array(PIDS[pid]?.len ?? 1).fill(0);
     return [pid, ...d];
   }
 

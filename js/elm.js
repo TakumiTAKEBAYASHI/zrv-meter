@@ -37,6 +37,7 @@ export class ElmSession {
 
   async #exchange(cmd, timeout) {
     this.buffer = '';
+    const began = Date.now();
     let timer;
     const reply = new Promise((resolve, reject) => {
       this.pending = { resolve };
@@ -49,7 +50,7 @@ export class ElmSession {
     try {
       await this.transport.write(`${cmd}\r`);
       const lines = (await reply).split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && l !== cmd);
-      this.log(`> ${cmd}\n${lines.join('\n')}`);
+      this.log(`> ${cmd} (${Date.now() - began}ms)\n${lines.join('\n')}`);
       return lines;
     } catch (e) {
       this.log(`> ${cmd}\n!! ${e.message}`);
@@ -114,8 +115,10 @@ export class Obd {
     this.elm = session;
     this.byEcu = new Map(); // ECU → 対応PIDのSet
     this.supported = new Set();
-    this.ecu = null; // 個別に問い合わせるECU。null なら全ECUに問い合わせ
+    this.routes = []; // [{ header, pids }] 項目ごとの問い合わせ先
+    this.header = null;
     this.batch = false;
+    this.maxBatch = 6;
   }
 
   async init() {
@@ -154,22 +157,41 @@ export class Obd {
     }
   }
 
-  // 必要な項目を1つのECUがすべて持っていれば、そこだけに尋ねて速くする
+  get #functional() {
+    return [...this.byEcu.keys()][0].length === 8 ? 'DB33F1' : '7DF';
+  }
+
+  async #to(header) {
+    if (this.header === header) return;
+    this.header = null;
+    await this.elm.command(`ATSH${header}`);
+    this.header = header;
+  }
+
+  // 全ECUに尋ねると返事が多すぎてユニットのバッファがあふれるため、
+  // 必要な項目を持つ最少のECUを選び、個別に尋ねる
   async optimize(pids) {
-    const want = pids.filter((p) => this.supported.has(p));
-    if (!want.length) return;
-    const functional = [...this.byEcu.keys()][0].length === 8 ? 'DB33F1' : '7DF';
-    const best = [...this.byEcu].find(([, set]) => want.every((p) => set.has(p)))?.[0];
-    if (best) {
-      await this.elm.command(`ATSH${physicalHeader(best).toUpperCase()}`);
-      this.ecu = best;
-      if (!(await this.read([want[0]]).catch(() => new Map())).size) {
-        this.ecu = null;
-        await this.elm.command(`ATSH${functional}`);
-      }
+    const want = new Set(pids.filter((p) => this.supported.has(p)));
+    if (!want.size) return;
+    const rest = new Set(want);
+    this.routes = [];
+    while (rest.size) {
+      const covers = [...this.byEcu].map(([ecu, set]) => ({ ecu, pids: [...rest].filter((p) => set.has(p)) }));
+      const best = covers.reduce((a, b) => (b.pids.length > a.pids.length ? b : a));
+      this.routes.push({ header: physicalHeader(best.ecu).toUpperCase(), pids: best.pids });
+      for (const p of best.pids) rest.delete(p);
     }
-    if (want.length > 1) {
-      const probe = want.slice(0, 6);
+    this.batch = false;
+    for (const r of this.routes) {
+      if ((await this.read([r.pids[0]]).catch(() => new Map())).size) continue;
+      // 個別の問い合わせに答えないECUがあれば、全ECUに少しずつ尋ねる
+      this.routes = [{ header: this.#functional, pids: [...want] }];
+      this.maxBatch = 3;
+      break;
+    }
+    const wide = this.routes.find((r) => r.pids.length > 1);
+    if (wide) {
+      const probe = wide.pids.slice(0, this.maxBatch);
       this.batch = true;
       const got = await this.read(probe).catch(() => new Map());
       this.batch = probe.every((p) => got.has(p));
@@ -179,12 +201,18 @@ export class Obd {
   // → Map(pid → バイト列)
   async read(pids) {
     const out = new Map();
-    const step = this.batch ? 6 : 1;
-    for (let i = 0; i < pids.length; i += step) {
-      const group = pids.slice(i, i + step);
-      for (const { bytes } of await this.#ask(`01${group.map(hex2).join('')}`)) {
-        for (const [pid, data] of splitPids(bytes)) {
-          if (group.includes(pid) && !out.has(pid)) out.set(pid, data);
+    const step = this.batch ? this.maxBatch : 1;
+    // 今の問い合わせ先から始めて、切り替えの回数を減らす
+    const order = [...this.routes].sort((a, b) => (b.header === this.header) - (a.header === this.header));
+    for (const r of order) {
+      const mine = pids.filter((p) => r.pids.includes(p));
+      for (let i = 0; i < mine.length; i += step) {
+        const group = mine.slice(i, i + step);
+        await this.#to(r.header);
+        for (const { bytes } of await this.#ask(`01${group.map(hex2).join('')}`)) {
+          for (const [pid, data] of splitPids(bytes)) {
+            if (group.includes(pid) && !out.has(pid)) out.set(pid, data);
+          }
         }
       }
     }
@@ -193,6 +221,7 @@ export class Obd {
 
   // 診断用: 生の応答をそのまま返す
   async readRaw(pid) {
+    await this.#to(this.#functional);
     const m = (await this.#ask(`01${hex2(pid)}`)).find((x) => x.bytes[0] === 0x41 && x.bytes[1] === pid);
     return m ? m.bytes.slice(2) : null;
   }

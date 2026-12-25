@@ -27,6 +27,8 @@ export const PIDS = {
   0x61: { name: '要求トルク', unit: '%', len: 1, decode: (b) => b[0] - 125 },
   0x62: { name: '実トルク', unit: '%', len: 1, decode: (b) => b[0] - 125 },
   0x63: { name: '基準トルク', unit: 'N·m', len: 2, decode: (b) => u16(b) },
+  // センサーA。先頭バイトは搭載センサーを示すビット
+  0x66: { name: '吸入空気量（センサーA）', unit: 'g/s', len: 5, decode: (b) => (b[0] & 1 ? u16(b, 1) / 32 : null) },
   // 電圧・電流は対応ビットが立っているときだけ有効。電流は正=放電、負=充電
   0x9a: {
     name: 'HV電圧・電流', unit: '', len: 6,
