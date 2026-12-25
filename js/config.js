@@ -23,7 +23,7 @@ export const config = {
     engineMax: 110, // kW
     gMax: 0.6, // Gメーターの外周
     grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目
-    shortLabels: { soc: '電池', hvVoltage: '電圧', hvCurrent: '電流', aux12v: '12V系', intakePressure: '吸気圧' },
+    shortLabels: { soc: '電池', hvVoltage: '電圧', hvCurrent: '電流', aux12v: '12V', intakePressure: '吸気圧' },
   },
 
   // エンジン出力の推定に使う値（車が実トルクを返さない場合のみ使用）

@@ -96,6 +96,7 @@ footer.quiet { display: none; }
 #cluster-svg .end { text-anchor: end; }
 #cluster-svg .label { fill: var(--ink2); font-size: 22px; }
 #cluster-svg .caption { fill: var(--ink2); font-size: 18px; }
+#cluster-svg .tiny { fill: var(--ink2); font-size: 16px; }
 #cluster-svg .unit { fill: var(--ink); font-size: 22px; }
 #cluster-svg .small { fill: var(--ink2); font-size: 19px; }
 #cluster-svg .num { font-size: 26px; font-weight: 500; }

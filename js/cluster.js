@@ -144,7 +144,7 @@ export function buildCluster(svg, g) {
     const w = 235, h = 13;
     const value = S('text', { x: x + w - 38, y: y - 10, class: 'value end', 'font-size': 46 });
     const unit = S('text', { x: x + w, y: y - 10, class: 'unit end' });
-    const note = S('text', { x, y: y - 12, class: 'small' });
+    const note = S('text', { x, y: y - 12, class: 'tiny' });
     add(S('text', { x, y: y - 46, class: 'caption' }, METRICS[id].label), note, value, unit,
       S('rect', { x, y, width: w, height: h, rx: 4, class: 'groove' }));
     const zero = both ? x + w / 2 : x;
@@ -156,7 +156,7 @@ export function buildCluster(svg, g) {
     add(pos);
     if (both) {
       add(neg, S('rect', { x: zero - 1, y: y - 3, width: 2, height: h + 6, fill: '#fff' }),
-        S('text', { x, y: y + 32, class: 'small' }, '回生・充電'), S('text', { x: x + w, y: y + 32, class: 'small end' }, '駆動'));
+        S('text', { x, y: y + 30, class: 'tiny' }, '回生・充電'), S('text', { x: x + w, y: y + 30, class: 'tiny end' }, '駆動'));
     }
     on(id, (d, raw, info) => {
       value.textContent = d.text;
@@ -220,9 +220,9 @@ export function buildCluster(svg, g) {
   c.grid.slice(0, 6).forEach((id, i) => {
     if (!METRICS[id]) return;
     const x = 360 + (i % 2) * 143, y = 366 + Math.floor(i / 2) * 42;
-    const value = S('text', { x: x + 104, y, class: 'value end', 'font-size': 28 });
-    const unit = S('text', { x: x + 108, y, class: 'small' });
-    add(S('text', { x, y, class: 'small' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
+    const value = S('text', { x: x + 107, y, class: 'value end', 'font-size': 24 });
+    const unit = S('text', { x: x + 110, y, class: 'tiny' });
+    add(S('text', { x, y, class: 'tiny' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
     on(id, (d) => { value.textContent = d.text; unit.textContent = d.unit; });
   });
 
