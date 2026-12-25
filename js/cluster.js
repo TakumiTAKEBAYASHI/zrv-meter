@@ -98,8 +98,7 @@ export function buildCluster(svg, g) {
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
   mode.style.display = 'none';
-  const flow = S('text', { x: 925, y: 216, class: 'label end' });
-  add(mode, flow);
+  add(mode);
   // ---- シフトランプ（左右の外側から中央へ点灯） ----
   const PAIRS = 6;
   const lamps = S('g', { class: 'lamps' });
@@ -169,8 +168,7 @@ export function buildCluster(svg, g) {
       const r = Math.max(-1, Math.min(1, (raw ?? 0) / max));
       pos.style.transform = `scaleX(${Math.max(0, r)})`;
       neg.style.transform = `scaleX(${Math.max(0, -r)})`;
-      if (both) flow.textContent = raw == null ? '' : raw < -1 ? '充電中' : '';
-      else note.textContent = info.estimated ? '推定' : '';
+      if (!both) note.textContent = info.estimated ? '推定' : '';
     });
   };
   power('hybridPower', 95, 322, c.hybridMax, true);

@@ -102,7 +102,6 @@ footer.quiet { display: none; }
 .ev-mark .halo { fill: none; stroke: #35c812; stroke-opacity: .065; }
 #cluster-svg .mid { text-anchor: middle; }
 #cluster-svg .end { text-anchor: end; }
-#cluster-svg .label { fill: var(--ink2); font-size: 22px; }
 #cluster-svg .caption { fill: var(--ink2); font-size: 18px; }
 #cluster-svg .tiny { fill: var(--ink2); font-size: 16px; }
 #cluster-svg .unit { fill: var(--ink); font-size: 22px; }
