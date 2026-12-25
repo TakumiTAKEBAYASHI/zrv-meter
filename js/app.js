@@ -300,7 +300,7 @@ async function probeLamps() {
     alive();
     if (!flowing) {
       lampResult = report(probe.seen, []);
-      message = 'この端子には、ランプの信号は流れていませんでした。「結果をコピー」で送ってください。';
+      message = 'この端子には、ランプの信号は流れていませんでした。「結果をファイルに保存」か「結果をコピー」で送ってください。';
     } else {
       const records = {};
       for (const [i, step] of STEPS.entries()) {
@@ -314,7 +314,7 @@ async function probeLamps() {
       const changes = findChanges(records);
       lampResult = report(probe.seen, changes);
       const hit = STEPS.filter((s) => changes.some((c) => c.step === s.id && c.only)).map((s) => s.name);
-      message = `${hit.length ? `手がかりが見つかりました: ${hit.join('、')}` : '操作に合わせて変わる信号は見つかりませんでした'}。\n「結果をコピー」で送ってください。`;
+      message = `${hit.length ? `手がかりが見つかりました: ${hit.join('、')}` : '操作に合わせて変わる信号は見つかりませんでした'}。\n「結果をファイルに保存」か「結果をコピー」で送ってください。`;
     }
   } catch (e) {
     message = e.message;
@@ -339,8 +339,37 @@ $('lamp-stop').onclick = () => {
   else lampSay('記録が終わり次第、中止します…');
 };
 
+const stamp = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+};
+const resultText = () => [
+  `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
+  poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
+  $('info').textContent, ...scanResult, '', lampResult, '', logText(),
+].join('\n');
+
+// 共有画面を開き、「ファイルに保存」やOneDriveを選べるようにする
+async function save() {
+  const file = new File(['\uFEFF', resultText()], `zrv-meter_${stamp()}.txt`, { type: 'text/plain' });
+  if (!navigator.canShare?.({ files: [file] })) {
+    await copy();
+    $('save').textContent = '保存できないためコピーしました';
+  } else {
+    try {
+      await navigator.share({ files: [file] });
+      $('save').textContent = '共有しました';
+    } catch (e) {
+      if (e.name === 'AbortError') return; // 共有画面を閉じただけ
+      $('save').textContent = '保存できません。コピーを使ってください';
+    }
+  }
+  setTimeout(() => { $('save').textContent = '結果をファイルに保存'; }, 4000);
+}
+
 async function copy() {
-  const text = [$('info').textContent, ...scanResult, '', lampResult, '', logText()].join('\n');
+  const text = resultText();
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'コピーしました';
@@ -367,6 +396,7 @@ $('tab-meter').onclick = () => show(false);
 $('tab-diag').onclick = () => show(true);
 $('scan').onclick = scan;
 $('copy').onclick = copy;
+$('save').onclick = save;
 $('demo').onclick = () => connect(new DemoTransport(), true);
 $('connect').onclick = () => {
   if (wanted) return disconnect();
