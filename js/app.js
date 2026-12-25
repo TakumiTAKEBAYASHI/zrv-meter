@@ -3,7 +3,7 @@ import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2 } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
-import { DemoTransport, demoG } from './demo.js';
+import { DemoTransport, demoG, demoLamps } from './demo.js';
 import { LampProbe, STEPS, findChanges, report } from './lamps.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
@@ -433,7 +433,8 @@ updates.push(...buildCluster($('cluster-svg'), {
   read: () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value),
   state: () => sensor.state,
   start: () => sensor.start(),
-}));
+// 実車のランプ信号はまだ読めるか分からないので、デモのときだけ点灯させる
+}, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {})));
 setInterval(draw, 100);
 // 準備ができるまでのタップが無視されないよう、ここで初めて押せるようにする
 for (const id of ['connect', 'demo']) $(id).disabled = false;

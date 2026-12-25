@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ElmSession, Obd } from '../js/elm.js';
-import { DemoTransport } from '../js/demo.js';
+import { DemoTransport, demoLamps } from '../js/demo.js';
 import { LampProbe, STEPS, findChanges, parseFrames, report } from '../js/lamps.js';
 
 test('途中で切れた行やエラー行を使わない', () => {
@@ -43,4 +43,10 @@ test('調査中に送るのはユニットの設定だけ', async () => {
   await probe.record();
   assert.ok(sent.every((x) => x === ' ' || x.startsWith('AT')), sent.join());
   assert.equal(STEPS.length, 7);
+});
+
+test('デモのランプ: 減速中と停車中はブレーキ、左右のウインカーは同時に出さない', () => {
+  assert.equal(demoLamps(30000).brake, true);
+  assert.equal(demoLamps(12000).brake, false);
+  for (let ms = 0; ms < 40000; ms += 500) assert.ok(!(demoLamps(ms).left && demoLamps(ms).right));
 });

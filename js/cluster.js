@@ -1,6 +1,7 @@
 // 横画面用のメーター（SVG）。座標は 1000×480 の仮想画面
 import { config } from './config.js';
 import { METRICS } from './metrics.js';
+import { buildCar } from './car.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -37,7 +38,8 @@ const setLength = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
 const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
 
 // g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始 }
-export function buildCluster(svg, g) {
+// lamps: () => 点灯中のランプ（car.js の set() に渡す形）
+export function buildCluster(svg, g, lampState) {
   const c = config.landscape;
   const updates = [];
   const add = (...nodes) => svg.append(...nodes);
@@ -92,12 +94,23 @@ export function buildCluster(svg, g) {
 
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
-  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(86.4 365.5) scale(.075)' });
+  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(88.3 372) scale(.058)' });
   // 太さの違う薄い線を重ねて、にじむ光にする
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
   mode.style.display = 'none';
   add(mode);
+  // ---- 後ろから見た車（右上） ----
+  const carBox = S('svg', { x: 782, y: 90, width: 230, height: 139, 'aria-label': '車のランプ' });
+  add(carBox);
+  const car = buildCar(carBox);
+  let carShown = '';
+  const drawCar = () => {
+    const on = lampState();
+    const key = JSON.stringify(on);
+    if (key !== carShown) { carShown = key; car.set(on); }
+  };
+
   // ---- シフトランプ（左右の外側から中央へ点灯） ----
   const PAIRS = 6;
   const lamps = S('g', { class: 'lamps' });
@@ -133,6 +146,7 @@ export function buildCluster(svg, g) {
       }
     }
     drawG(now);
+    drawCar();
     requestAnimationFrame(animate);
   };
   for (const { path } of glow) path.style.opacity = 0;

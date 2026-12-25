@@ -38,6 +38,13 @@ export function demoG(ms) {
   return { long: long * 1.6, lat: s > 16 && s < 30 ? 0.38 * Math.sin((s - 16) * 0.9) : 0 };
 }
 
+// デモ用のランプ。速度やカーブの動きに合わせてある
+export function demoLamps(ms) {
+  const s = (ms / 1000) % 40;
+  const lights = s >= 4;
+  return { tail: lights, head: lights, high: s >= 10 && s < 14, right: s >= 14.5 && s < 18.5, left: s >= 19 && s < 22.5, brake: s >= 26 };
+}
+
 export class DemoTransport {
   constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar, broadcast = false } = {}) {
     Object.assign(this, { latency, batch, bits, physical, car, broadcast });
