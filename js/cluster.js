@@ -91,7 +91,8 @@ export function buildCluster(svg, g, lampState) {
     S('path', { d: `M60,238${basin}H940`, class: 'divider' }));
   const speed = S('text', { x: 500, y: 276, class: 'value mid', 'font-size': 128, 'aria-label': METRICS.speed.label });
   add(speed, S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h'));
-  on('speed', (d) => { speed.textContent = d.text; });
+  let kmh = 0;
+  on('speed', (d, raw) => { speed.textContent = d.text; kmh = raw ?? 0; });
 
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
@@ -102,7 +103,7 @@ export function buildCluster(svg, g, lampState) {
   mode.style.display = 'none';
   add(mode);
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
-  const carBox = S('svg', { x: 384, y: 331, width: 232, height: 141, 'aria-label': '車のランプ' });
+  const carBox = S('svg', { x: 350, y: 322, width: 300, height: 158, 'aria-label': '車のランプ' });
   const car = buildCar(carBox);
   // ウインカーの矢印（シフトランプの両脇）。車のアイコンと同時に点滅する
   const arrows = [['left', 190, 1], ['right', 810, -1]].map(([side, x, flip]) => {
@@ -110,6 +111,7 @@ export function buildCluster(svg, g, lampState) {
     add(arrow);
     return { side, arrow };
   });
+  let carOn = false; // 中央に車を出しているか
   let carShown = '';
   const drawCar = () => {
     const on = lampState();
@@ -157,6 +159,7 @@ export function buildCluster(svg, g, lampState) {
     }
     drawG(now);
     drawCar();
+    if (carOn && !still.matches) car.move(dt, kmh);
     requestAnimationFrame(animate);
   };
   for (const { path } of glow) path.style.opacity = 0;
@@ -273,7 +276,6 @@ export function buildCluster(svg, g, lampState) {
     grid.classList.toggle('away', car);
     carGroup.classList.toggle('away', !car);
   };
-  let carOn = false;
   try { carOn = localStorage.getItem(STORE) === 'car'; } catch { /* 保存が使えなくても切り替えはできる */ }
   showCenter(carOn);
   center.addEventListener('click', (e) => {

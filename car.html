@@ -10,7 +10,7 @@
   h1 { font-size: 18px; margin: 0; }
   p { margin: 4px 0 12px; color: #a9b2bd; font-size: 14px; }
   #big { display: block; width: 100%; }
-  #small { width: 130px; display: block; margin: 0 auto 12px; }
+  #small { width: 230px; display: block; margin: 0 auto 12px; }
   .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
   button { min-height: 48px; border: 0; border-radius: 10px; background: #1b1f25; color: inherit; font: inherit; }
   button[aria-pressed=true] { background: #f4f6f8; color: #050506; font-weight: 600; }
@@ -26,7 +26,7 @@
 <script type="module">
 import { buildCar } from './js/car.js';
 const cars = ['big', 'small'].map((id) => buildCar(document.getElementById(id)));
-const names = { tail: 'テールランプ', brake: 'ブレーキランプ', head: 'ヘッドライト', high: 'ハイビーム', left: '左ウインカー', right: '右ウインカー', back: 'バックランプ' };
+const names = { tail: 'テールランプ', brake: 'ブレーキランプ', head: 'ヘッドライト', high: 'ハイビーム', left: '左ウインカー', right: '右ウインカー', back: 'バックランプ', run: '走る（60km/h）' };
 const on = {};
 for (const [id, name] of Object.entries(names)) {
   const b = document.createElement('button');
@@ -40,5 +40,12 @@ for (const [id, name] of Object.entries(names)) {
   };
   document.getElementById('buttons').append(b);
 }
+let last = performance.now();
+const frame = (now) => {
+  if (on.run) for (const car of cars) car.move(now - last, 60);
+  last = now;
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
 </script>
 </html>

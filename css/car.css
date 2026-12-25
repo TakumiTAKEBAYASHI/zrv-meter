@@ -1,3 +1,4 @@
+.car-road path { fill: none; stroke: url(#car-dots); stroke-linecap: round; }
 .car-seam { fill: none; stroke: #6f7986; stroke-width: 3; }
 .car-light { opacity: 0; transition: opacity .12s linear; }
 .car-light .halo { fill: none; stroke-linejoin: round; stroke-opacity: .09; }
