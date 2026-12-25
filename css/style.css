@@ -115,6 +115,8 @@ footer.quiet { display: none; }
 .side-track { stroke: #4a515c; stroke-width: 3; }
 .side-fill { stroke: #fff; stroke-width: 6; }
 .side-fill.warn { stroke: #ff3b30; }
+.battery .case { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.battery .cell { fill: var(--ink); }
 .groove { fill: var(--track); }
 .power { transform: scaleX(0); fill: var(--assist); }
 .power.enginePower { fill: var(--engine); }

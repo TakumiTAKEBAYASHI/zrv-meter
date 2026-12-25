@@ -181,20 +181,25 @@ export function buildCluster(svg) {
     on(id, (d) => { value.textContent = d.text; unit.textContent = d.unit; });
   });
 
-  // ---- 左右の水温計・燃料計 ----
-  const side = (id, flip, top, bottom, from, to, warn, name) => {
+  // ---- 左右のバッテリー残量計・燃料計 ----
+  const side = (id, flip, top, bottom, from, to, warn, mark) => {
     const X = (x) => (flip ? 1000 - x : x);
     const d = `M${X(58)},456Q${X(42)},456 ${X(38)},440L${X(12)},282`;
     const line = gaugeLine(d, 'side-fill');
     add(S('path', { d, class: 'side-track' }), line,
       S('text', { x: X(34), y: 290, class: 'num mid' }, top), S('text', { x: X(68), y: 440, class: 'num mid' }, bottom),
-      S('text', { x: X(34), y: 354, class: `small${flip ? ' end' : ''}` }, name));
+      mark);
     on(id, (_, raw) => {
       setLength(line, raw == null ? 0 : (raw - from) / (to - from));
       line.classList.toggle('warn', raw != null && warn(raw));
     });
   };
-  side('coolant', false, 'H', 'C', 40, 120, (v) => v >= 110, '水温');
-  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, '燃料');
+  // 電池アイコン。中の塗りも残量に合わせて伸びる
+  const battery = S('g', { class: 'battery', role: 'img', 'aria-label': METRICS.soc.label });
+  const cell = S('rect', { x: 37, y: 341, width: 30, height: 12, rx: 1.5, class: 'cell' });
+  battery.append(S('rect', { x: 33, y: 337, width: 38, height: 20, rx: 4.5, class: 'case' }), S('rect', { x: 73, y: 343, width: 4, height: 8, rx: 1.5, class: 'cell' }), cell);
+  on('soc', (_, raw) => cell.setAttribute('width', 30 * clamp((raw ?? 0) / 100)));
+  side('soc', false, 'F', 'E', 0, 100, () => false, battery);
+  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, S('text', { x: 966, y: 354, class: 'small end' }, '燃料'));
   return updates;
 }
