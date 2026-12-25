@@ -90,10 +90,9 @@ export function buildCluster(svg, g) {
   add(speed, S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h'));
   on('speed', (d) => { speed.textContent = d.text; });
 
-  // ---- 走行状態 ----
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
-  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(857 183.5) scale(.075)' });
+  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(86.4 365.5) scale(.075)' });
   // 太さの違う薄い線を重ねて、にじむ光にする
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
@@ -148,8 +147,8 @@ export function buildCluster(svg, g) {
     const w = 235, h = 13;
     const value = S('text', { x: x + w - 38, y: y - 10, class: 'value end', 'font-size': 46 });
     const unit = S('text', { x: x + w, y: y - 10, class: 'unit end' });
-    const note = S('text', { x, y: y - 12, class: 'tiny' });
-    add(S('text', { x, y: y - 46, class: 'caption' }, METRICS[id].label), note, value, unit,
+    // エンジン出力の上の段は、EVマークの場所として空けておく
+    add(S('text', { x, y: y - (both ? 46 : 12), class: 'caption' }, METRICS[id].label), value, unit,
       S('rect', { x, y, width: w, height: h, rx: 4, class: 'groove' }));
     const zero = both ? x + w / 2 : x;
     const span = both ? w / 2 : w;
@@ -162,13 +161,12 @@ export function buildCluster(svg, g) {
       add(neg, S('rect', { x: zero - 1, y: y - 3, width: 2, height: h + 6, fill: '#fff' }),
         S('text', { x, y: y + 30, class: 'tiny' }, '回生・充電'), S('text', { x: x + w, y: y + 30, class: 'tiny end' }, '駆動'));
     }
-    on(id, (d, raw, info) => {
+    on(id, (d, raw) => {
       value.textContent = d.text;
       unit.textContent = d.unit;
       const r = Math.max(-1, Math.min(1, (raw ?? 0) / max));
       pos.style.transform = `scaleX(${Math.max(0, r)})`;
       neg.style.transform = `scaleX(${Math.max(0, -r)})`;
-      if (!both) note.textContent = info.estimated ? '推定' : '';
     });
   };
   power('hybridPower', 95, 322, c.hybridMax, true);
