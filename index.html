@@ -103,7 +103,7 @@
 </section>
 <script type="module">
 // 更新直後に新旧のファイルが混ざらないよう、毎回サーバーに最新か確認してから起動する
-const files = ['css/style.css', 'css/car.css', 'js/app.js', 'js/ble.js', 'js/capture.js', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/destination.js', 'js/elm.js', 'js/follow.js', 'js/gforce.js', 'js/graph.js', 'js/lamp-probe.js', 'js/live-map.js', 'js/map-style.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/places.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/route.js', 'js/qr.js', 'js/share.js', 'js/shift-probe.js', 'js/slide.js', 'js/tires.js', 'js/track.js', 'js/turn-probe.js'];
+const files = ['css/style.css', 'css/car.css', 'js/app.js', 'js/ble.js', 'js/capture.js', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/destination.js', 'js/elm.js', 'js/follow.js', 'js/gforce.js', 'js/graph.js', 'js/lamp-probe.js', 'js/live-map.js', 'js/map-style.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/places.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/route.js', 'js/qr.js', 'js/share.js', 'js/shift-probe.js', 'js/slide.js', 'js/tires.js', 'js/track.js', 'js/turn-probe.js', 'js/turns.js'];
 const wait = new Promise((r) => setTimeout(r, 6000));
 const dates = await Promise.race([wait, Promise.all(files.map((f) =>
   fetch(f, { cache: 'no-cache' }).then(async (res) => { await res.blob(); return Date.parse(res.headers.get('last-modified')); }).catch(() => NaN)))]);

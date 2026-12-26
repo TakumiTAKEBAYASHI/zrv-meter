@@ -5,7 +5,8 @@ import { RouteGuide, fetchRoute, minutesText, nearest, track } from '../js/route
 const DEG = 1 / 111320; // 約1m（緯度）
 const north = Array.from({ length: 101 }, (_, i) => [139, 35 + i * 100 * DEG]); // 北へ10km
 const at = (m, off = 0) => ({ lat: 35 + m * DEG, lon: 139 + (off * DEG) / Math.cos((35 * Math.PI) / 180) });
-const reply = (points = north, summary = { distance: 10000, duration: 1200 }) => ({ ok: true, json: async () => ({ features: [{ geometry: { coordinates: points }, properties: { summary } }] }) });
+const segments = [{ steps: [{ type: 11, name: '-', way_points: [0, 60] }, { type: 1, name: '国道4号', way_points: [60, 100] }, { type: 10, name: '-', way_points: [100, 100] }] }];
+const reply = (points = north, summary = { distance: 10000, duration: 1200 }) => ({ ok: true, json: async () => ({ features: [{ geometry: { coordinates: points }, properties: { summary, segments } }] }) });
 const tick = () => new Promise((r) => setImmediate(r));
 async function mock(answer, run) {
   const calls = [], old = globalThis.fetch;
@@ -46,6 +47,9 @@ test('残りの距離と時間を出し、外れ続けたら引き直す。間�
     await tick(); await tick();
     const half = g.update(at(5000), 1000);
     assert.ok(Math.abs(half.m - 5000) < 5 && Math.abs(half.s - 600) < 1 && !half.off);
+    assert.deepEqual([Math.round(half.next.m), half.next.text, half.next.name], [1000, '右折', '国道4号']);
+    assert.equal(g.update(at(5000, 200), 1500).next, null); // 外れている間は、曲がり角を案内しない
+    g.update(at(5000), 1600);
     for (let t = 2000; t < 28000; t += 1000) assert.ok(g.update(at(5000, 200), t).off); // 30秒たつまでは尋ねない
     assert.equal(calls.length, 1);
     for (let t = 28000; t < 40000; t += 1000) g.update(at(5000, 200), t);

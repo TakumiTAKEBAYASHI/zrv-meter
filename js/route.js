@@ -1,6 +1,7 @@
 // 目的地までの道を openrouteservice に尋ね、進み具合を求める。現在地と目的地の位置が送られる。
 // キーは利用者が各自で取り、この端末のブラウザ内だけに保存する（公開するファイルや診断結果には入れない）
 import { toward } from './places.js';
+import { nextTurn, turnsFrom } from './turns.js';
 
 const API = 'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson';
 export const ROUTE_CREDIT = '© openrouteservice by HeiGIT';
@@ -16,7 +17,7 @@ const save = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStor
 const MESSAGE = { 401: 'キーが正しくありません', 403: 'キーが正しくありません', 429: '回数の上限に達しました', 404: '近くに道が見つかりません' };
 export async function fetchRoute(from, to, key, { avoidTolls = false } = {}) {
   const at = (p) => [Number(p.lon.toFixed(5)), Number(p.lat.toFixed(5))];
-  const body = { coordinates: [at(from), at(to)], instructions: false };
+  const body = { coordinates: [at(from), at(to)], instructions: true };
   if (avoidTolls) body.options = { avoid_features: ['tollways'] };
   let res;
   try {
@@ -25,7 +26,8 @@ export async function fetchRoute(from, to, key, { avoidTolls = false } = {}) {
   if (!res.ok) throw Object.assign(new Error(MESSAGE[res.status] ?? `ルートを計算できません（${res.status}）`), { status: res.status });
   const f = (await res.json())?.features?.[0], points = f?.geometry?.coordinates;
   if (!(points?.length > 1)) throw Object.assign(new Error('ルートが見つかりません'), { status: 404 });
-  return track(points, f.properties?.summary ?? {});
+  const route = track(points, f.properties?.summary ?? {});
+  return { ...route, turns: turnsFrom(f.properties?.segments?.[0]?.steps, route.run) };
 }
 
 // 始点からの距離を付ける
@@ -98,7 +100,7 @@ export class RouteGuide {
     this.busy = false;
   }
 
-  // at: 現在地。残りの距離（m）と時間（秒）を返す。道がなければ null
+  // at: 現在地。残りの距離（m）と時間（秒）、次の曲がり角を返す。道がなければ null
   update(at, now = Date.now(), again = true) {
     if (!this.dest || !this.key || !at) return null;
     if (toward(at, this.dest).m < NEAR_M) this.arrived = true;
@@ -110,7 +112,8 @@ export class RouteGuide {
     if (hit.off < OFF_M) { this.offAt = null; this.index = hit.index; } else if (!at.lost) this.offAt ??= now;
     if (again && !this.arrived && !this.busy && this.offAt != null && now - this.offAt > OFF_MS && now >= this.askAt) this.#ask(at, now);
     const left = Math.max(0, 1 - hit.gone / (this.route.run.at(-1) || 1));
-    return { m: this.route.meters * left, s: this.route.seconds == null ? null : this.route.seconds * left, off: hit.off >= OFF_M };
+    const off = hit.off >= OFF_M;
+    return { next: off || this.arrived ? null : nextTurn(this.route.turns, hit.gone), m: this.route.meters * left, s: this.route.seconds == null ? null : this.route.seconds * left, off };
   }
 }
 export const minutesText = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60}分`; };

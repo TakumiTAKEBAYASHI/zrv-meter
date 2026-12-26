@@ -2,6 +2,7 @@
 import { zoomFor } from './follow.js';
 import { CREDIT, mapStyle } from './map-style.js';
 import { distanceText, toward } from './places.js';
+import { isNear, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
@@ -36,6 +37,7 @@ export class LiveMap {
     box.innerHTML = `<div class="live-map-canvas"></div>${fade()}
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
+      <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
       <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>`;
@@ -46,6 +48,9 @@ export class LiveMap {
     this.pin = box.querySelector('.live-map-pin');
     this.chip = box.querySelector('.live-map-dest');
     this.dest = null;
+    this.turn = box.querySelector('.live-map-turn');
+    this.turnShown = '';
+    this.#drawTurn(null);
     this.#hold(hold);
     this.map = null;
     this.zoom = null;
@@ -109,6 +114,21 @@ export class LiveMap {
     this.pin.style.top = `${p.y}px`;
   }
 
+  // 次に曲がる向き・距離・道の名前
+  #drawTurn(next, kmh) {
+    const near = !!next && isNear(next.m, kmh);
+    const shown = next ? [next.shape, turnDistance(next.m), next.text, next.name, next.then, near].join('|') : 'none';
+    if (shown === this.turnShown) return;
+    this.turnShown = shown;
+    this.turn.style.display = next ? '' : 'none';
+    if (!next) return;
+    this.turn.classList.toggle('near', near);
+    this.turn.querySelector('path').setAttribute('d', turnPath(next.shape));
+    this.turn.querySelector('b').textContent = turnDistance(next.m);
+    this.turn.querySelector('span').textContent = next.name ? `${next.text} ${next.name}` : next.text;
+    this.turn.querySelector('i').textContent = next.then && `その先 ${next.then}`;
+  }
+
   say(text) { if (this.text.textContent !== text) this.text.textContent = text; }
 
   async #open(at, now) {
@@ -141,6 +161,7 @@ export class LiveMap {
     const dt = Math.min(1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
     this.here.style.display = at && this.map ? '' : 'none';
+    if (!at || !this.map) this.#drawTurn(null);
     if (!at || !this.map) this.chip.style.display = this.pin.style.display = 'none';
     if (!at) { this.say(note || 'GPS待ち…'); return; }
     if (!this.map) {
@@ -160,6 +181,7 @@ export class LiveMap {
       this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, padding: { top, bottom: 0, left: 0, right: 0 } });
     }
     this.#drawDest(at, left, routeNote);
+    this.#drawTurn(this.dest ? left?.next : null, kmh);
     this.here.style.top = `calc(50% + ${top / 2}px)`;
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);
