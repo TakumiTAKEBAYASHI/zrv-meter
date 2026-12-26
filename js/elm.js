@@ -1,15 +1,16 @@
 // ELM327との会話と、CAN応答の組み立て
 import { PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
 import { ALLOWED_DIDS } from './shift-probe.js';
+import { LAMP_DIDS } from './lamp-probe.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
-// ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジとそれを調べる候補に限る。
+// ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジと、レンジやランプを調べる候補に限る。
 // ATで始まるものはユニット自身の設定で、車には送られない
 const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DBEFF1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 
-const allowed = (cmd) => ALLOWED.test(cmd) || (/^22[0-9A-F]{4}$/.test(cmd) && ALLOWED_DIDS.has(cmd.slice(2)));
+const allowed = (cmd) => ALLOWED.test(cmd) || (/^22[0-9A-F]{4}$/.test(cmd) && (ALLOWED_DIDS.has(cmd.slice(2)) || LAMP_DIDS.has(cmd.slice(2))));
 
 export class ElmSession {
   constructor(transport, log = () => {}) {

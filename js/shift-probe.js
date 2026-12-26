@@ -21,7 +21,9 @@ const REPEAT = 3; // 同じレンジで値が揺れる場所を除くため、�
 
 export class ShiftProbe {
   // readDid(ecu, did) → バイト列 / null（この項目はない）/ undefined（返事がない）、stopped() → 停車中なら true
-  constructor(readDid, stopped) {
+  constructor(readDid, stopped, { targets = TARGETS, repeat = REPEAT } = {}) {
+    this.targets = targets;
+    this.repeat = repeat;
     this.readDid = readDid;
     this.stopped = stopped;
     this.found = null; // 応答した項目 [{ ecu, did }]
@@ -41,22 +43,25 @@ export class ShiftProbe {
     await this.#check();
     if (!this.found) {
       const found = [];
-      for (const [i, { ecu, dids }] of TARGETS.entries()) {
-        progress(`項目を探しています… ${i + 1}/${TARGETS.length}`);
+      const total = this.targets.reduce((sum, t) => sum + t.dids.length, 0);
+      let done = 0;
+      for (const { ecu, dids } of this.targets) {
         await this.#check();
         let silent = 0;
         for (const [n, did] of dids.entries()) {
+          if (n % 8 === 0) progress(`項目を探しています… ${Math.floor(((done + n) / total) * 100)}%`);
           if (n && n % 8 === 0) await this.#check();
           const bytes = await this.readDid(ecu, did);
           silent = bytes === undefined ? silent + 1 : -Infinity;
           if (silent === 2) break; // このコンピューターは返事をしない
           if (bytes) { found.push({ ecu, did }); keep(ecu, did, bytes); }
         }
+        done += dids.length;
       }
       this.found = found;
     }
-    for (let n = 0; n < REPEAT; n++) {
-      progress(`読んでいます… ${n + 1}/${REPEAT}`);
+    for (let n = 0; n < this.repeat; n++) {
+      progress(`読んでいます… ${n + 1}/${this.repeat}`);
       await this.#check();
       for (const { ecu, did } of this.found) {
         const bytes = await this.readDid(ecu, did);

@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
-import { PIDS, formatPid, hex2, RANGE_NAMES } from './pids.js';
+import { PIDS, formatPid, hex2, RANGE, RANGE_NAMES } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
 import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
@@ -10,6 +10,7 @@ import { buildCluster } from './cluster.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
+import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { capture } from './capture.js';
 
 const $ = (id) => document.getElementById(id);
@@ -136,7 +137,7 @@ function buttons() {
   $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
   $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
-  $('probe').disabled = !poller || busy;
+  $('probe').disabled = $('lamp-probe').disabled = !poller || busy;
 }
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
@@ -303,29 +304,44 @@ const resultText = () => [
   $('info').textContent, sensor.info(), ...scanResult, probeReport, '', logText(),
 ].join('\n');
 
-// ---- シフトレンジの読み取り方を調べる ----
+// ---- シフトレンジ・ランプの読み取り方を調べる ----
+const PROBES = {
+  shift: {
+    title: 'シフトレンジ', Probe: ShiftProbe,
+    steps: RANGES.map((r) => ({ id: r, name: r, skip: r[0] !== 'P', ask: `ブレーキを踏んだまま、${r.startsWith('P（') ? 'もう一度 P' : r} に入れて「読む」を押してください。` })),
+    pose: (t, id) => { t.range = id; },
+  },
+  lamp: {
+    title: 'ランプ', Probe: LampProbe, parked: true,
+    steps: LAMP_STEPS.map((s, i) => ({ ...s, skip: !s.id.startsWith('off'), ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
+    pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
+  },
+};
 let probeReport = '';
 let probing = null; // { probe, step, of, reading }
 function probeAsk() {
-  const range = RANGES[probing.step];
-  $('probe-text').textContent = `${probing.step + 1}/${RANGES.length}　ブレーキを踏んだまま、${range.startsWith('P（') ? 'もう一度 P' : range} に入れて「読む」を押してください。`;
+  const { steps } = probing.kind;
+  const step = steps[probing.step];
+  $('probe-text').textContent = `${probing.step + 1}/${steps.length}　${step.ask}`;
   $('probe-read').disabled = $('probe-skip').disabled = false;
-  $('probe-skip').hidden = range[0] === 'P';
+  $('probe-skip').hidden = !step.skip;
 }
-async function startProbe() {
+async function startProbe(kind) {
   const current = obd;
   busy = true;
   buttons();
-  status('busy', 'シフトレンジを調べています');
+  status('busy', `${kind.title}を調べています`);
   poller.stop();
   await loop;
   if (!wanted || obd !== current) return;
   const stopped = async () => {
     if (!wanted || obd !== current) throw new Error('接続が切れました');
     const speed = (await current.read([0x0d])).get(0x0d);
-    return speed?.[0] === 0;
+    if (speed?.[0] !== 0) return false;
+    if (kind.parked && current.supported.has(RANGE) && (await current.readRange() ?? await current.readRange()) !== 0) throw new Error('P に入っていることを確認できないため、中止しました');
+    return true;
   };
-  probing = { probe: new ShiftProbe((ecu, did) => current.readDid(ecu, did), stopped), step: 0, of: current };
+  probing = { kind, probe: new kind.Probe((ecu, did) => current.readDid(ecu, did), stopped), step: 0, of: current };
   $('probe-panel').hidden = false;
   $('probe-result').hidden = $('probe-shot').hidden = true;
   $('probe-read').hidden = false;
@@ -334,11 +350,11 @@ async function startProbe() {
 }
 async function probeStep() {
   const p = probing;
-  const range = RANGES[p.step];
+  const step = p.kind.steps[p.step];
   $('probe-read').disabled = $('probe-skip').disabled = true;
-  if (isDemo) transport.range = range;
+  if (isDemo) p.kind.pose(transport, step.id);
   try {
-    await p.probe.read(range, (text) => { if (probing === p) $('probe-text').textContent = `${range}　${text}`; });
+    await p.probe.read(step.id, (text) => { if (probing === p) $('probe-text').textContent = `${step.name}　${text}`; });
   } catch (e) {
     if (probing === p) endProbe(e.message);
     return;
@@ -346,21 +362,21 @@ async function probeStep() {
   if (probing === p) probeNext();
 }
 function probeNext() {
-  if (++probing.step < RANGES.length) probeAsk();
+  if (++probing.step < probing.kind.steps.length) probeAsk();
   else endProbe('調べ終わりました。P に入っていることを確認してください。読んだ値は、上の「結果をファイルに保存」ですべて保存できます。');
 }
 function endProbe(text) {
   const p = probing;
   probing = null;
   if (p.probe.samples.length) {
-    probeReport = `\n--- シフトレンジ調査 ---\n${p.probe.report(true)}`;
+    probeReport = `\n--- ${p.kind.title}調査 ---\n${p.probe.report(true)}`;
     $('probe-result').textContent = p.probe.report();
   }
   $('probe-text').textContent = text;
   $('probe-result').hidden = $('probe-shot').hidden = !p.probe.samples.length;
   $('probe-read').hidden = $('probe-skip').hidden = true;
   $('probe-close').textContent = '閉じる';
-  if (isDemo && transport) transport.range = null;
+  if (isDemo && transport) p.kind.pose(transport, null);
   if (!wanted || obd !== p.of) return;
   busy = false;
   poll();
@@ -477,7 +493,8 @@ $('tab-diag').onclick = () => show(true);
 $('scan').onclick = scan;
 $('copy').onclick = copy;
 $('save').onclick = save;
-$('probe').onclick = startProbe;
+$('probe').onclick = () => startProbe(PROBES.shift);
+$('lamp-probe').onclick = () => startProbe(PROBES.lamp);
 $('probe-read').onclick = probeStep;
 $('probe-skip').onclick = probeNext;
 $('probe-shot').onclick = () => shoot($('probe-panel'));
