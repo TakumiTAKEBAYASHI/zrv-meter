@@ -5,6 +5,13 @@ const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49
 const FAST_TTL = 3000;
 const SLOW_TTL = 20000;
 export const ttl = (pid) => (FAST.has(pid) ? FAST_TTL : SLOW_TTL);
+// 燃料はタンクの中で揺れて値が上下するので、直近の中央値を表示に使う（記録には元の値を残す）
+export const STEADY_MS = new Map([[0x2f, 120000]]);
+export function median(numbers) {
+  const s = [...numbers].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Poller {
@@ -14,6 +21,7 @@ export class Poller {
     this.fast = usable.filter((p) => FAST.has(p));
     this.slow = usable.filter((p) => !FAST.has(p));
     this.values = new Map();
+    this.history = new Map(); // STEADY_MS の項目だけ。PID → [時刻, 値] の列
     this.groups = obd.routes.map((r) => ({
       fast: this.fast.filter((p) => r.pids.includes(p)),
       slow: this.slow.filter((p) => r.pids.includes(p)),
@@ -25,7 +33,15 @@ export class Poller {
 
   get(pid, now = Date.now()) {
     const s = this.values.get(pid);
-    return s && now - s.at < ttl(pid) ? s.value : null;
+    if (!s || now - s.at >= ttl(pid)) return null;
+    return STEADY_MS.has(pid) ? median(this.history.get(pid).map((h) => h[1])) : s.value;
+  }
+
+  #store(pid, value, at) {
+    this.values.set(pid, { value, at });
+    if (!STEADY_MS.has(pid)) return;
+    const list = (this.history.get(pid) ?? []).filter((h) => at - h[0] < STEADY_MS.get(pid));
+    this.history.set(pid, [...list, [at, value]]);
   }
 
   async cycle() {
@@ -41,7 +57,7 @@ export class Poller {
     const began = Date.now();
     const got = await this.obd.read(ask);
     const at = Date.now();
-    for (const [pid, bytes] of got) this.values.set(pid, { value: PIDS[pid].decode(bytes), at });
+    for (const [pid, bytes] of got) this.#store(pid, PIDS[pid].decode(bytes), at);
     this.misses = got.size ? 0 : this.misses + 1;
     const hz = 1000 / Math.max(1, at - began);
     this.rate = this.rate ? this.rate * 0.8 + hz * 0.2 : hz;

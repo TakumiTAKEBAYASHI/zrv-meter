@@ -1,5 +1,5 @@
 // 記録した1回分の走行から、指定した時刻の値・G・位置を取り出す
-import { ttl } from './poller.js';
+import { STEADY_MS, median, ttl } from './poller.js';
 import { fuse } from './track.js';
 
 const LOST_MS = 10000; // これより長くGPSが途切れたら、間を直線でつながない
@@ -64,8 +64,11 @@ export class Playback {
 
   value(pid, t) {
     const list = this.pids.get(pid) ?? [];
-    const r = list[before(list, t)];
-    return r && t - r[0] < ttl(pid) ? r[2] : null;
+    const last = before(list, t);
+    const r = list[last];
+    if (!r || t - r[0] >= ttl(pid)) return null;
+    if (!STEADY_MS.has(pid)) return r[2];
+    return median(list.slice(before(list, t - STEADY_MS.get(pid)) + 1, last + 1).map((n) => n[2]));
   }
 
   motion(t) {
