@@ -164,7 +164,8 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   // ウインカーの矢印（シフトランプの両脇）。車のアイコンと同時に点滅する
   const arrows = (car ? [['left', 190, 1], ['right', 810, -1]] : []).map(([side, x, flip]) => {
     const arrow = S('path', { d: 'M-24,0L-2,-19V-8H22V8H-2V19Z', transform: `translate(${x} 25) scale(${flip} 1)`, class: 'turn', role: 'img', 'aria-label': side === 'left' ? '左ウインカー' : '右ウインカー' });
-    add(shift(arrow, [500, 25], [500, 12], 0.75));
+    // 地図を広げると真下にタコメーターの線が来るので、線のない左右の外側へ寄せる
+    add(shift(arrow, [x, 25], [500 - flip * 368, 21], 0.85));
     return { side, arrow };
   });
   let carShown = '';
