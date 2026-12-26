@@ -200,6 +200,8 @@ body.menu footer.quiet { display: flex; }
 #live-map { position: absolute; overflow: hidden; border-radius: 10px; background: #11151b; opacity: 0; visibility: hidden; cursor: pointer; }
 #live-map.on { opacity: 1; visibility: visible; transition: opacity .2s; }
 .live-map-canvas, .live-map-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.live-map-fade { display: none; position: absolute; inset: 0 0 auto; width: 100%; height: var(--fade); overflow: visible; fill: #050506; pointer-events: none; }
+.wide .live-map-fade { display: block; }
 .live-map-here { position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px; }
 .live-map-here path { fill: #ffe629; stroke: #101318; stroke-width: 2; stroke-linejoin: round; }
 .live-map-here.lost path { fill: #aeb7c2; }

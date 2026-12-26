@@ -6,6 +6,16 @@ import { distanceText, toward } from './places.js';
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
 const RETRY_MS = 10000;
+// 広げた地図の上端を、赤い線の形に沿って背景へ溶け込ませる。線の形を少しずつ下げて薄く重ねる（座標はメーターと同じ縮尺で、上端が0）
+function fade(depth = 90, steps = 36) {
+  const clear = (i) => { const t = i / steps; return t * t * (3 - 2 * t); }; // i 枚目より下に残る地図の明るさ
+  const layers = Array.from({ length: steps }, (_, i) => {
+    const y = (v) => (1 + v + (depth * (i + 1)) / steps).toFixed(1);
+    const keep = clear(i) / clear(i + 1);
+    return `<path fill-opacity="${(1 - keep).toFixed(4)}" d="M-1500,-20V${y(0)}H350Q368,${y(0)} 382,${y(2.4)}L440,${y(13.2)}Q456,${y(16.4)} 478,${y(16.4)}H522Q544,${y(16.4)} 560,${y(13.2)}L618,${y(2.4)}Q632,${y(0)} 650,${y(0)}H2500V-20Z"/>`;
+  });
+  return `<svg class="live-map-fade" viewBox="0 0 1000 120" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${layers.join('')}</svg>`;
+}
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
 const NORTH = 'zrv-map-north';
 const wrap = (d) => ((d + 540) % 360) - 180;
@@ -23,7 +33,7 @@ export class LiveMap {
   // hold: (場所) => {}。地図を長押しした
   constructor(box, hold) {
     this.box = box;
-    box.innerHTML = `<div class="live-map-canvas"></div>
+    box.innerHTML = `<div class="live-map-canvas"></div>${fade()}
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>

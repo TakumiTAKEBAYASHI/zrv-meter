@@ -408,6 +408,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
         css.width = innerWidth;
         css.top = (h - 480 * k) / 2 + 127 * k; // 赤い線の位置
         css.height = h - css.top + (gap < 50 ? gap : 0);
+        map.box.style.setProperty('--fade', `${120 * k}px`);
       }
       for (const [name, v] of Object.entries(css)) map.box.style[name] = `${v}px`;
     };
