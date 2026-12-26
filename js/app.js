@@ -338,7 +338,7 @@ async function probeStep() {
 }
 function probeNext() {
   if (++probing.step < RANGES.length) probeAsk();
-  else endProbe('調べ終わりました。P に入っていることを確認してください。');
+  else endProbe('調べ終わりました。P に入っていることを確認してください。読んだ値は、上の「結果をファイルに保存」ですべて保存できます。');
 }
 function endProbe(text) {
   const p = probing;

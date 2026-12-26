@@ -7,7 +7,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
 // ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジを調べる候補に限る。
 // ATで始まるものはユニット自身の設定で、車には送られない
-const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
+const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DBEFF1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 
 const allowed = (cmd) => ALLOWED.test(cmd) || (/^22[0-9A-F]{4}$/.test(cmd) && ALLOWED_DIDS.has(cmd.slice(2)));
 
@@ -244,10 +244,11 @@ export class Obd {
 
   // ホンダ独自の項目を1つ読む。→ バイト列 / null（この項目はない）/ undefined（返事がない）
   async readDid(ecu, did) {
-    await this.#to(`DA${ecu}F1`);
-    const msgs = (await this.#ask(`22${did}`)).filter((m) => m.ecu === `18DAF1${ecu}`);
+    const group = ecu === 'EF'; // まとめて呼ぶ宛先。返事は別の番号（01 など）から来て、ない項目には返事がない
+    await this.#to(group ? 'DBEFF1' : `DA${ecu}F1`);
+    const msgs = (await this.#ask(`22${did}`)).filter((m) => group || m.ecu === `18DAF1${ecu}`);
     const hit = msgs.find(({ bytes: b }) => b[0] === 0x62 && hex2(b[1]) + hex2(b[2]) === did);
-    return hit ? hit.bytes.slice(3) : msgs.length ? null : undefined;
+    return hit ? hit.bytes.slice(3) : msgs.length || group ? null : undefined;
   }
 
   // 診断用: 生の応答をそのまま返す

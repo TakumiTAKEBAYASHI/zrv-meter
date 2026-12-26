@@ -123,7 +123,7 @@ test('古い値は表示しない', async () => {
 test('読み取り以外のコマンドは送らない', async () => {
   const sent = [];
   const elm = new ElmSession({ write: async (t) => sent.push(t) });
-  for (const c of ['04', '2F1234', '222012', '3E00', 'ATMA', '0902', '010C\r04']) await assert.rejects(elm.command(c));
+  for (const c of ['04', '2F1234', '22F190', '3E00', 'ATMA', '0902', '010C\r04']) await assert.rejects(elm.command(c));
   assert.deepEqual(sent, []);
 });
 

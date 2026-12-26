@@ -143,6 +143,9 @@ export class DemoTransport {
 
   // シフトレンジを調べる機能の練習用。this.range のレンジに入っていることにする
   #did(did) {
+    if (this.bits === 29 && this.header === 'DBEFF1') {
+      return did === '2001' ? this.#frames('18DAF101', [0x62, 0x20, 0x01, 6, 0x83, 4, 0, 0, 0, 0, 0, 0, 0x37, 0xd2]).join('\r') : 'NO DATA';
+    }
     const ecu = `18DAF1${this.header?.slice(2, 4)}`;
     if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160')) return 'NO DATA';
     const lit = { P: 1, R: 2, N: 4, D: 8, B: 16 }[this.range?.[0] ?? 'P'];
