@@ -450,6 +450,7 @@ function drawMap() {
   requestAnimationFrame(drawMap);
   const show = !!poller && wanted && mapShown();
   $('live-map').classList.toggle('on', show);
+  $('cluster').classList.toggle('map-on', show);
   if (!poller || (watchId == null && !demoGps && !gpsProblem)) return;
   const now = Date.now();
   if (now - turnAt >= 200) {

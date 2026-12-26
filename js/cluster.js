@@ -4,6 +4,7 @@ import { METRICS } from './metrics.js';
 import { RANGE_NAMES } from './pids.js';
 import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
+import { slide } from './slide.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -43,11 +44,28 @@ const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLeng
 //      calibrate: (say) => 0G合わせ。結果の文を返す }
 // lampState: () => 点灯中のランプ（car.js の set() に渡す形）
 // tireState: () => { fl, fr, rl, rr }（各 { kPa, temp } か null）。受信していなければ null。省くと空気圧の画面を出さない
-// map: { box: 地図を重ねる要素, change: (表示中か, タップで選んだか) => {} }。省くと地図の画面を出さない
+// map: { box: SVGの下に敷く地図の要素, change: (表示中か, 操作で選んだか) => {} }。省くと地図の画面を出さない
 export function buildCluster(svg, g, lampState, tireState, map) {
   const c = config.landscape;
   const updates = [];
-  const add = (...nodes) => svg.append(...nodes);
+  // 赤い線より上（upper）と下（lower）。地図を広げるときは、上を詰めて下を消す
+  const upper = S('g'), lower = S('g', { class: 'lower' });
+  let layer = upper;
+  const add = (...nodes) => layer.append(...nodes);
+  // 詰め方。m は 0（通常）〜1（地図を広げた状態）
+  const squeezes = [];
+  const mix = (a, b, m) => a + (b - a) * m;
+  // 点 from を to へ動かしながら、大きさを size 倍にする
+  const shift = (node, from, to, size) => {
+    const g = S('g');
+    g.append(node);
+    squeezes.push((m) => {
+      const k = mix(1, size, m);
+      g.setAttribute('transform', `translate(${mix(from[0], to[0], m) - from[0] * k} ${mix(from[1], to[1], m) - from[1] * k}) scale(${k})`);
+    });
+    return g;
+  };
+  const flatY = (y) => 24 + (y - 52) * 0.5; // タコメーターの高さを半分にしたときの位置
   const on = (id, draw) => updates.push({ id, draw });
 
   svg.innerHTML = `<defs>
@@ -61,6 +79,8 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       <path fill="#ff3b30" d="M4.5 .6 8.2 2.7V7L4.5 9.1.8 7V2.7ZM0 8.4 3.7 10.5V14.8L0 16.9ZM9 8.4V16.9L5.3 14.8V10.5Z"/>
     </pattern>
   </defs>`;
+  const backdrop = S('path', { class: 'backdrop' });
+  svg.append(backdrop, upper, lower);
 
   // ---- タコメーター ----
   const red = c.redFrom / c.rpmMax;
@@ -69,7 +89,10 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const glow = Array.from({ length: 28 }, (_, i) => 0.24 * ((i + 1) / 28) ** 1.4).map((len) => ({ len, path: S('path', { d: tachPath(0, 1), class: 'tach-glow', pathLength: 1 }) }));
   glow.push({ len: 0.006, path: S('path', { d: tachPath(0, 1), class: 'tach-tip', pathLength: 1 }) });
   for (const { len, path } of glow) path.style.strokeDasharray = `${len} 2`;
-  add(S('path', { d: tachPath(0, 1), class: 'tach-band' }),
+  const art = S('g');
+  squeezes.push((m) => art.setAttribute('transform', `translate(0 ${mix(0, flatY(0), m)}) scale(1 ${mix(1, 0.5, m)})`));
+  add(art);
+  art.append(S('path', { d: tachPath(0, 1), class: 'tach-band' }),
     S('path', { d: tachPath(red, 1), class: 'tach-red' }), fill, ...glow.map((g) => g.path),
     S('path', { d: tachPath(0, 1, 22), class: 'tach-edge' }),
     S('path', { d: tachPath(0, 1, -18), class: 'tach-scale' }));
@@ -79,22 +102,36 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     const major = i % 10 === 0;
     const [x1, y1] = tach(t, -18);
     const [x2, y2] = tach(t, major ? -28 : i % 5 === 0 ? -25 : -21);
-    add(S('line', { x1, y1, x2, y2, class: major ? 'tick major' : 'tick' }));
+    art.append(S('line', { x1, y1, x2, y2, class: major ? 'tick major' : 'tick' }));
     if (major) {
       const [x, y] = tach(t, -45);
-      add(S('text', { x, y: y + 9, class: `num mid${t >= red ? ' hot' : ''}` }, i / 10));
+      add(shift(S('text', { x, y: y + 9, class: `num mid${t >= red ? ' hot' : ''}` }, i / 10), [x, y + 9], [x, flatY(y + 9) + 8], 0.75));
     }
   }
-  add(S('text', { x: 34, y: 92, class: 'small' }, '×1000 rpm'));
+  add(shift(S('text', { x: 34, y: 92, class: 'small' }, '×1000 rpm'), [34, 92], [34, flatY(92)], 0.75));
   const rpm = S('text', { x: 345, y: 212, class: 'value end', 'font-size': 34 });
-  add(rpm, S('text', { x: 351, y: 212, class: 'small' }, 'rpm'));
+  const rpmBox = S('g');
+  rpmBox.append(rpm, S('text', { x: 351, y: 212, class: 'small' }, 'rpm'));
+  add(shift(rpmBox, [345, 212], [345, 117], 0.8));
 
   // ---- 中央の赤いくぼみと速度 ----
-  const basin = 'H350Q368,238 382,250L440,304Q456,320 478,320H522Q544,320 560,304L618,250Q632,238 650,238';
-  add(S('path', { d: `M350,238${basin.slice(4)}L640,120H360Z`, fill: 'url(#glow)' }),
-    S('path', { d: `M60,238${basin}H940`, class: 'divider' }));
+  const glowArea = S('path', { fill: 'url(#glow)' }), divider = S('path', { class: 'divider' });
+  const glowFill = svg.querySelector('#glow');
+  add(glowArea, divider);
+  squeezes.push((m) => {
+    const Y = (y) => (mix(238, 128, m) + (y - 238) * mix(1, 0.2, m)).toFixed(1);
+    const basin = `Q368,${Y(238)} 382,${Y(250)}L440,${Y(304)}Q456,${Y(320)} 478,${Y(320)}H522Q544,${Y(320)} 560,${Y(304)}L618,${Y(250)}Q632,${Y(238)} 650,${Y(238)}`;
+    glowArea.setAttribute('d', `M350,${Y(238)}${basin}L640,${mix(120, 66, m)}H360Z`);
+    divider.setAttribute('d', `M${mix(60, 0, m)},${Y(238)}H350${basin}H${mix(940, 1000, m)}`);
+    glowFill.setAttribute('cy', mix(322, 146, m));
+    glowFill.setAttribute('r', mix(200, 76, m));
+    // 線より上は地図を隠す。画面の左右の余白までふさぐ
+    backdrop.setAttribute('d', m ? `M-600,${Y(238)}H350${basin}H1600V-300H-600Z` : '');
+  });
   const speed = S('text', { x: 500, y: 276, class: 'value mid', 'font-size': 128, 'aria-label': METRICS.speed.label });
-  add(speed, S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h'));
+  const unit = S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h');
+  squeezes.push((m) => { unit.style.opacity = Math.abs(1 - 2 * m); }); // 数字の上を横切る間は消す
+  add(shift(speed, [500, 276], [500, 134], 0.62), shift(unit, [500, 306], [598, 125], 0.85));
   let kmh = 0;
   on('speed', (d, raw) => { speed.textContent = d.text; kmh = raw ?? 0; });
 
@@ -104,7 +141,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const letters = RANGE_NAMES.map((n, i) => S('text', { x: 700 + i * 40, y: 213, class: 'mid' }, n));
   range.append(mark, ...letters);
   range.style.display = 'none';
-  add(range);
+  add(shift(range, [760, 213], [760, 116], 0.85));
   on('shiftRange', (_, raw) => {
     range.style.display = raw == null ? 'none' : '';
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
@@ -120,14 +157,14 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
   mode.style.display = 'none';
-  add(mode);
+  add(shift(mode, [88, 372], [180, 99], 1));
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
   const carBox = S('svg', { x: 350, y: 322, width: 300, height: 158, 'aria-label': '車のランプ' });
   const car = c.showCar ? buildCar(carBox) : null;
   // ウインカーの矢印（シフトランプの両脇）。車のアイコンと同時に点滅する
   const arrows = (car ? [['left', 190, 1], ['right', 810, -1]] : []).map(([side, x, flip]) => {
     const arrow = S('path', { d: 'M-24,0L-2,-19V-8H22V8H-2V19Z', transform: `translate(${x} 25) scale(${flip} 1)`, class: 'turn', role: 'img', 'aria-label': side === 'left' ? '左ウインカー' : '右ウインカー' });
-    add(arrow);
+    add(shift(arrow, [500, 25], [500, 12], 0.75));
     return { side, arrow };
   });
   let carShown = '';
@@ -150,7 +187,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     lamps.append(lamp);
     return lamp;
   }));
-  add(lamps);
+  add(shift(lamps, [500, 24], [500, 12], 0.75));
   const { from, to } = c.shiftLamps;
   const setLamps = (value) => {
     pairs.forEach((pair, i) => {
@@ -189,6 +226,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     mode.style.display = raw === 0 ? '' : 'none';
   });
 
+  layer = lower;
   // ---- 左側の出力（上: ハイブリッド、下: エンジン） ----
   const power = (id, x, y, max, both) => {
     const w = 235, h = 13;
@@ -325,16 +363,17 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const carGroup = S('g');
   carGroup.append(carBox);
   const mapGroup = S('g');
-  mapGroup.append(S('text', { x: 500, y: 400, class: 'small mid hint' }, '接続すると地図を表示'));
+  mapGroup.append(S('text', { x: 500, y: 400, class: 'small mid hint map-hint' }, '接続すると地図を表示'));
   const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(map ? [['map', mapGroup]] : []), ...(car ? [['car', carGroup]] : [])];
   const center = S('g', { class: pages.length > 1 ? 'center switch' : 'center' });
   center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), ...pages.map(([, node]) => node));
   const dots = pages.length > 1 ? pages.map((_, i) => S('circle', { cx: 500 + (i - (pages.length - 1) / 2) * 14, cy: 473, r: 3, class: 'page-dot' })) : [];
   center.append(...dots);
-  let page = 'info';
+  let page = 'info', wide = 0;
   const showPage = (next, tapped = false) => {
     page = next;
-    map?.change(page === 'map', tapped);
+    map?.change(page === 'map' || wide > 0, tapped);
+    center.classList.toggle('on-map', page === 'map');
     pages.forEach(([id, node], i) => {
       node.classList.toggle('away', id !== page);
       dots[i]?.classList.toggle('now', id === page);
@@ -351,14 +390,36 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   if (pages.length > 1) center.addEventListener('click', turnPage);
   add(center);
   if (map) {
-    // 地図はSVGの中に置けないので、中央下の枠に合わせて上に重ねる
-    map.box.addEventListener('click', turnPage);
+    // 地図はSVGの中に置けないので、中央下の枠か、赤い線より下の全体に合わせて下に敷く
+    map.box.addEventListener('click', (e) => { if (!wide) turnPage(e); });
+    const wideHint = S('text', { x: 500, y: 320, class: 'small mid hint wide-hint' }, '接続すると地図を表示');
+    svg.append(wideHint);
     const place = () => {
+      map.box.classList.toggle('wide', wide > 0);
       const w = svg.clientWidth, h = svg.clientHeight, k = Math.min(w / 1000, h / 480);
       const css = { left: (w - 1000 * k) / 2 + 352 * k, top: (h - 480 * k) / 2 + 322 * k, width: 296 * k, height: 144 * k };
+      if (wide) {
+        // 画面の左右と下の余白まで広げる。下にボタンが出ているときは、その手前まで
+        const r = svg.getBoundingClientRect(), gap = innerHeight - r.bottom;
+        css.left = -r.left;
+        css.width = innerWidth;
+        css.top = (h - 480 * k) / 2 + 127 * k; // 赤い線の位置
+        css.height = h - css.top + (gap < 50 ? gap : 0);
+      }
       for (const [name, v] of Object.entries(css)) map.box.style[name] = `${v}px`;
     };
     new ResizeObserver(place).observe(svg);
+    const squeeze = (m) => {
+      const turned = (wide > 0) !== (m > 0);
+      wide = m;
+      for (const f of squeezes) f(m);
+      lower.style.opacity = m ? Math.max(0, 1 - m * 1.6) : '';
+      lower.classList.toggle('covered', m > 0);
+      map.box.style.opacity = m ? m : '';
+      wideHint.style.opacity = m;
+      if (turned) { place(); map.change(page === 'map' || m > 0, false); }
+    };
+    slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true) });
   }
 
   // ---- 左右のバッテリー残量計・燃料計 ----
@@ -385,6 +446,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const pump = icon('fuelLevel', 942, 334, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
   side('soc', false, 'F', 'E', 0, 100, () => false, battery);
   side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, pump);
+  if (!wide) for (const f of squeezes) f(0);
   requestAnimationFrame(animate);
   return updates;
 }

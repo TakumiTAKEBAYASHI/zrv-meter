@@ -1,0 +1,60 @@
+// 上下のスワイプで 0（閉）〜1（開）を動かす。指についてきて、離すと近いほうか、はじいた向きへ進む
+const DRAG = 12; // これより動いたらスワイプとみなす（px）
+const FLICK = 0.35; // px/ms
+
+// 離したときに開くか。m: 今の開き具合、v: 上向きの速さ（px/ms）
+export const settle = (m, v) => (Math.abs(v) > FLICK ? v > 0 : m > 0.5);
+
+// range: 0から1までに必要な指の移動量（px）を返す関数
+export function slide(area, { get, set, range, still, store, opened }) {
+  let from = null, frame = 0, dragged = false;
+  const go = (goal) => {
+    cancelAnimationFrame(frame);
+    try { localStorage.setItem(store, goal ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+    let last = performance.now();
+    const move = (now) => {
+      const next = get() + (goal - get()) * (1 - Math.exp(-Math.max(0, now - last) / 80));
+      last = now;
+      if (still.matches || Math.abs(goal - next) < 0.004) { set(goal); return; }
+      set(next);
+      frame = requestAnimationFrame(move);
+    };
+    frame = requestAnimationFrame(move);
+  };
+  area.addEventListener('pointerdown', (e) => {
+    dragged = false;
+    if (!e.isPrimary || e.button) return;
+    from = { id: e.pointerId, x: e.clientX, y: e.clientY, m: get(), on: false, trail: [[e.timeStamp, e.clientY]] };
+  });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerId !== from?.id) return;
+    const dy = from.y - e.clientY;
+    if (!from.on) {
+      if (Math.hypot(dy, e.clientX - from.x) < DRAG) return;
+      if (Math.abs(e.clientX - from.x) > Math.abs(dy)) { from = null; return; } // 横の動き
+      cancelAnimationFrame(frame);
+      from.on = dragged = true;
+      from.m = get();
+    }
+    from.trail.push([e.timeStamp, e.clientY]);
+    while (from.trail.length > 2 && from.trail[0][0] < e.timeStamp - 100) from.trail.shift();
+    set(Math.max(0, Math.min(1, from.m + dy / range())));
+  });
+  const end = (e) => {
+    if (e.pointerId !== from?.id) return;
+    const { on, trail } = from;
+    from = null;
+    if (!on) return;
+    const [t, y] = trail[0], [t2, y2] = trail.at(-1);
+    const open = settle(get(), e.timeStamp - t2 > 100 ? 0 : (y - y2) / Math.max(1, t2 - t));
+    if (open) opened();
+    go(open ? 1 : 0);
+  };
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
+  // スワイプの終わりを、タップとして扱わない
+  area.addEventListener('click', (e) => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  let saved;
+  try { saved = localStorage.getItem(store); } catch { /* 毎回閉じた状態から */ }
+  if (saved === 'on') set(1);
+}
