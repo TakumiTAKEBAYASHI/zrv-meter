@@ -224,6 +224,15 @@ body.menu footer.quiet { display: flex; }
 .live-map-north circle { fill: #0c0f14; fill-opacity: .75; }
 .live-map-north path { fill: #7d8592; }
 .live-map-north .n { fill: #ff4b3e; }
+.live-map-voice { display: none; position: absolute; left: max(8px, env(safe-area-inset-left)); top: 66px; width: 52px; min-height: 52px; height: 52px; padding: 8px; background: none; }
+.wide.routed .live-map-voice { display: block; }
+.live-map-voice svg { display: block; width: 36px; height: 36px; }
+.live-map-voice circle { fill: #0c0f14; fill-opacity: .75; }
+.live-map-voice .box { fill: #fff; }
+.live-map-voice .wave, .live-map-voice .mute { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.live-map-voice[aria-pressed="false"] .wave, .live-map-voice[aria-pressed="true"] .mute { display: none; }
+.live-map-voice[aria-pressed="false"] .mute { stroke: #ff6a5e; }
+#voice-state { font-size: 14px; }
 .live-map-north[aria-pressed="true"] circle { stroke: #c4cad2; stroke-width: 1.5; }
 #credit { font-size: 13px; color: var(--ink2); }
 #credit a { color: inherit; }

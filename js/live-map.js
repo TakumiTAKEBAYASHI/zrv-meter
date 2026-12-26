@@ -40,7 +40,8 @@ export class LiveMap {
       <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
       <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
-      <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>`;
+      <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
+      <button class="live-map-voice" aria-label="音声案内"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M-9,-3H-5L0,-8V8L-5,3H-9Z" class="box"/><path d="M4,-4Q7,0 4,4M7,-7Q12,0 7,7" class="wave"/><path d="M4,-4L11,4M11,-4L4,4" class="mute"/></svg></button>`;
     this.here = box.querySelector('.live-map-here');
     this.text = box.querySelector('.live-map-text');
     this.needle = box.querySelector('.live-map-north g');
@@ -92,6 +93,7 @@ export class LiveMap {
   // points: [[経度, 緯度]…] か null
   setRoute(points, credit) {
     this.route = points;
+    this.box.classList.toggle('routed', !!points);
     this.box.querySelector('.live-map-credit').textContent = points ? `${credit} | ${CREDIT}` : CREDIT;
     this.map?.getSource('route')?.setData(line(points));
   }

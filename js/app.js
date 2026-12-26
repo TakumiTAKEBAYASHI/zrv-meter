@@ -12,6 +12,7 @@ import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { keyFrom, readQr } from './qr.js';
+import { Voice } from './voice.js';
 import { TURN_STEPS, TurnProbe } from './turn-probe.js';
 import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
@@ -509,6 +510,21 @@ $('route-photo').onchange = async (e) => {
 };
 showKey();
 $('dest').onclick = () => { dest.open(); };
+// 音声案内。地図の表示中に、次の曲がり角を話す
+const voice = new Voice();
+const muteButton = document.querySelector('.live-map-voice');
+const showVoice = () => { $('voice-on').checked = voice.on; muteButton.setAttribute('aria-pressed', voice.on); };
+const setVoice = (on) => { voice.set(on); showVoice(); voice.unlock(); };
+$('voice-on').onchange = (e) => setVoice(e.target.checked);
+muteButton.onclick = (e) => { e.stopPropagation(); setVoice(!voice.on); };
+$('voice-test').onclick = () => {
+  voice.stop();
+  const ok = voice.speak('およそ300メートル先、左折です。');
+  $('voice-state').textContent = ok ? '話しています。聞こえないときは、音量と消音モードを確かめてください。' : 'このブラウザでは音声を使えません。';
+};
+document.addEventListener('click', () => voice.unlock(), true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) voice.stop(); });
+showVoice();
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
 const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
@@ -527,6 +543,7 @@ function drawMap() {
   const at = hereNow = follower.step(kmh, now);
   if (!show) return;
   const left = guide.update(at, now, !isDemo); // デモは同じ道を回り続けるので、引き直さない
+  voice.update(guide.route, left?.next, kmh, now);
   liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now, left ? { ...left, time: left.s == null ? '' : minutesText(left.s) } : null, guide.problem || (guide.busy ? 'ルートを計算中…' : ''));
 }
 
