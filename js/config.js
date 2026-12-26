@@ -22,10 +22,13 @@ export const config = {
     hybridMax: 50, // kW
     engineMax: 110, // kW
     gMax: 0.6, // Gメーターの外周
-    showCar: false, // true にすると、中央下をタップして車のアイコンに切り替えられる
+    showCar: false, // true にすると、中央下のタップで車のアイコンにも切り替わる
     grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目
     shortLabels: { soc: '電池', hvVoltage: '電圧', hvCurrent: '電流', aux12v: '12V', intakePressure: '吸気圧' },
   },
+
+  // タイヤの空気圧と温度。この範囲を外れると赤く表示する（値は PMC-0001 の初期設定）
+  tires: { min: 190, max: 280, maxTemp: 65 }, // kPa、°C
 
   // エンジン出力の推定に使う値（車が実トルクを返さない場合のみ使用）
   engine: { displacementL: 1.993, efficiency: 0.36 },

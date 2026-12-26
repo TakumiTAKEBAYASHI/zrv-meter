@@ -87,6 +87,14 @@ export function demoLamps(ms) {
   return { tail: lights, head: lights, high: s >= 10 && s < 14, right: s >= 14.5 && s < 18.5, left: s >= 19 && s < 22.5, brake: s >= 26 };
 }
 
+// デモ用のタイヤ。走ると少し温まる。右後は警告の見本として、周期の後半だけ下がる
+export function demoTires(ms) {
+  const s = ms / 1000;
+  const warm = Math.min(1, s / 120);
+  const tire = (kPa, temp) => ({ kPa: kPa + 10 * warm, temp: temp + 14 * warm });
+  return { fl: tire(235, 21), fr: tire(235, 22), rl: tire(230, 20), rr: tire(s % 40 >= 24 ? 170 : 230, 20) };
+}
+
 export class DemoTransport {
   constructor({ latency = 45, batch = true, bits = 29, physical = true, omit = [], extra = [], car = demoCar } = {}) {
     Object.assign(this, { latency, batch, bits, physical, car });

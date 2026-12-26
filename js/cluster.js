@@ -2,6 +2,7 @@
 import { config } from './config.js';
 import { METRICS } from './metrics.js';
 import { buildCar } from './car.js';
+import { WHEELS, tireAlert } from './tires.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -39,8 +40,9 @@ const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLeng
 
 // g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始,
 //      calibrate: (say) => 0G合わせ。結果の文を返す }
-// lamps: () => 点灯中のランプ（car.js の set() に渡す形）
-export function buildCluster(svg, g, lampState) {
+// lampState: () => 点灯中のランプ（car.js の set() に渡す形）
+// tireState: () => { fl, fr, rl, rr }（各 { kPa, temp } か null）。受信していなければ null。省くと空気圧の画面を出さない
+export function buildCluster(svg, g, lampState, tireState) {
   const c = config.landscape;
   const updates = [];
   const add = (...nodes) => svg.append(...nodes);
@@ -111,7 +113,6 @@ export function buildCluster(svg, g, lampState) {
     add(arrow);
     return { side, arrow };
   });
-  let carOn = false; // 中央に車を出しているか
   let carShown = '';
   const drawCar = () => {
     if (!car) return;
@@ -160,7 +161,8 @@ export function buildCluster(svg, g, lampState) {
     }
     drawG(now);
     drawCar();
-    if (carOn && !still.matches) car.move(dt, kmh);
+    if (page === 'car' && !still.matches) car.move(dt, kmh);
+    if (page === 'tires') drawTires();
     requestAnimationFrame(animate);
   };
   for (const { path } of glow) path.style.opacity = 0;
@@ -267,23 +269,64 @@ export function buildCluster(svg, g, lampState) {
     grid.append(S('text', { x, y, class: 'tiny' }, c.shortLabels[id] ?? METRICS[id].label), value, unit);
     on(id, (d) => { value.textContent = d.text; unit.textContent = d.unit; });
   });
-  // タップで車両情報と車のアイコンを切り替える。選んだほうを次回も使う
+  // ---- タイヤの空気圧（上から見た車と4輪） ----
+  const tires = S('g', { class: 'tires' });
+  tires.append(S('path', { d: 'M486,342Q500,334 514,342Q520,346 520,358V440Q520,456 510,458H490Q480,456 480,440V358Q480,346 486,342ZM485,374Q500,366 515,374L511,388H489ZM489,432H511L514,444H486Z', class: 'tire-car' }));
+  const wheels = WHEELS.map(([id, label], i) => {
+    const right = i % 2, rear = i > 1;
+    const x = right ? 594 : 426, y = rear ? 432 : 362;
+    const box = S('g', { role: 'img', 'aria-label': label });
+    const kPa = S('text', { x, y, class: 'value end', 'font-size': 32 });
+    const temp = S('text', { x, y: y + 22, class: 'tire-temp end' });
+    box.append(S('rect', { x: right ? 521 : 471, y: rear ? 422 : 350, width: 8, height: 24, rx: 3, class: 'tire-wheel' }),
+      kPa, S('text', { x: x + 4, y, class: 'tiny' }, 'kPa'), temp, S('text', { x: x + 4, y: y + 22, class: 'tiny' }, '°C'));
+    tires.append(box);
+    return { id, box, kPa, temp };
+  });
+  const tireHint = S('text', { x: 500, y: 407, class: 'small mid hint' });
+  tires.append(tireHint);
+  let tiresShown = '';
+  const drawTires = () => {
+    const state = tireState();
+    const key = JSON.stringify(state);
+    if (key === tiresShown) return;
+    tiresShown = key;
+    tires.classList.toggle('off', !state);
+    tireHint.textContent = state ? '' : 'センサー未接続';
+    for (const { id, box, kPa, temp } of wheels) {
+      const t = state?.[id] ?? null;
+      const bad = tireAlert(t);
+      kPa.textContent = t?.kPa == null ? '--' : Math.round(t.kPa);
+      temp.textContent = t?.temp == null ? '--' : Math.round(t.temp);
+      box.classList.toggle('low', bad.pressure);
+      box.classList.toggle('hot', bad.temp);
+    }
+  };
+
+  // タップで 車両情報 → 空気圧 → 車のアイコン の順に切り替える（使わないものは飛ばす）。選んだものを次回も使う
   const STORE = 'zrv-center';
-  const center = S('g', { class: car ? 'center switch' : 'center' });
   const carGroup = S('g');
   carGroup.append(carBox);
-  center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), grid, carGroup);
-  const showCenter = (car) => {
-    grid.classList.toggle('away', car);
-    carGroup.classList.toggle('away', !car);
+  const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(car ? [['car', carGroup]] : [])];
+  const center = S('g', { class: pages.length > 1 ? 'center switch' : 'center' });
+  center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), ...pages.map(([, node]) => node));
+  const dots = pages.length > 1 ? pages.map((_, i) => S('circle', { cx: 500 + (i - (pages.length - 1) / 2) * 14, cy: 473, r: 3, class: 'page-dot' })) : [];
+  center.append(...dots);
+  let page = 'info';
+  const showPage = (next) => {
+    page = next;
+    pages.forEach(([id, node], i) => {
+      node.classList.toggle('away', id !== page);
+      dots[i]?.classList.toggle('now', id === page);
+    });
   };
-  if (car) try { carOn = localStorage.getItem(STORE) === 'car'; } catch { /* 保存が使えなくても切り替えはできる */ }
-  showCenter(carOn);
-  if (car) center.addEventListener('click', (e) => {
+  let saved;
+  try { saved = localStorage.getItem(STORE); } catch { /* 保存が使えなくても切り替えはできる */ }
+  showPage(pages.some(([id]) => id === saved) ? saved : 'info');
+  if (pages.length > 1) center.addEventListener('click', (e) => {
     e.stopPropagation();
-    carOn = !carOn;
-    showCenter(carOn);
-    try { localStorage.setItem(STORE, carOn ? 'car' : 'info'); } catch { /* 同上 */ }
+    showPage(pages[(pages.findIndex(([id]) => id === page) + 1) % pages.length][0]);
+    try { localStorage.setItem(STORE, page); } catch { /* 同上 */ }
   });
   add(center);
 

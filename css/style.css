@@ -154,6 +154,14 @@ footer.quiet { display: none; }
 .center.switch { cursor: pointer; }
 .center > g { transition: opacity .2s; }
 .center > .away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; }
+.page-dot { fill: #4a515c; }
+.page-dot.now { fill: var(--ink); }
+.tire-car { fill: none; stroke: #7d8592; stroke-width: 1.5; stroke-linejoin: round; }
+.tire-wheel { fill: #7d8592; }
+#cluster-svg .tire-temp { font-size: 18px; }
+#cluster-svg .low .value, #cluster-svg .hot .tire-temp { fill: #ff6a5e; }
+.low .tire-wheel, .hot .tire-wheel { fill: #ff3b30; }
+.tires.off .tire-car, .tires.off .tire-wheel { opacity: .3; }
 .turn { fill: #2fe06a; stroke: #2fe06a; stroke-width: 3; stroke-linejoin: round; visibility: hidden; }
 .turn.lit { visibility: visible; animation: car-blink .7s steps(1) infinite; }
 

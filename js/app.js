@@ -3,7 +3,7 @@ import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2 } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
-import { DemoGps, DemoTransport, demoG, demoLamps } from './demo.js';
+import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
@@ -423,7 +423,9 @@ updates.push(...buildCluster($('cluster-svg'), {
     return '調整しました';
   },
 // 実車のランプ信号はOBD2端子に流れていないので、デモのときだけ点灯する（config.js の showCar が true のとき）
-}, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {})));
+}, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {}),
+// 空気圧センサーの受信は未対応なので、今はデモのときだけ値が出る
+() => (isDemo && poller ? demoTires(Date.now() - transport.start) : null)));
 setInterval(draw, 100);
 // 準備ができるまでのタップが無視されないよう、ここで初めて押せるようにする
 for (const id of ['connect', 'demo']) $(id).disabled = false;
