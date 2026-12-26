@@ -12,6 +12,8 @@ import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { capture } from './capture.js';
+import { Follower } from './follow.js';
+import { LiveMap } from './live-map.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -114,6 +116,7 @@ function draw() {
   // 新しい速度が届くたびに、Gメーターの向きの学習に使う
   const speed = isDemo ? null : poller?.values.get(0x0d);
   if (speed && speed.at !== speedAt) { speedAt = speed.at; sensor.speed(speed.at, speed.value); }
+  locate();
   record(now);
   if (!$('diag').hidden) $('g-info').textContent = sensor.info();
   if (poller?.running && !busy) {
@@ -404,40 +407,74 @@ function save() {
     { panel: $('save-panel'), text: $('save-text'), link: $('save-link') }, '「別の方法で保存」か「結果をコピー」を使ってください。');
 }
 
-// ---- 走行の記録 ----
-const REC = 'zrv-record';
-let recOn = false, watchId = null, demoGps = null, gpsProblem = '';
-try { recOn = localStorage.getItem(REC) === 'on'; } catch { /* 毎回オフから始まる */ }
-const recorder = new Recorder(new LogStore(), (e) => { $('message').textContent = `走行を記録できませんでした（${e?.message ?? '保存領域が使えません'}）`; });
+// ---- 位置（走行の記録と地図で共用。どちらも使わないときは止める） ----
 const GEO = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
+let watchId = null, demoGps = null, demoFixAt = 0, gpsProblem = '';
 const gpsError = (e) => {
   if (e.code !== 1) return; // 一時的に測れないだけなら、待てば戻る
   gpsProblem = 'GPSなし';
-  $('message').textContent = '位置情報が許可されていないため、地図なしで記録します。iPhoneの設定で、このブラウザの位置情報を許可してください。';
+  $('message').textContent = `位置情報が許可されていないため、${recOn ? '地図なしで記録します' : '地図を表示できません'}。iPhoneの設定で、このブラウザの位置情報を許可してください。`;
 };
+function onFix(coords, now, age) {
+  gpsProblem = '';
+  recorder.place(coords, now);
+  follower.fix(coords, now, age);
+}
+function locate() {
+  const now = Date.now();
+  const need = !!poller && wanted && (!!recorder.trip || mapShown());
+  if (!need) {
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    if (watchId != null || demoGps) follower.reset();
+    watchId = demoGps = null;
+    return;
+  }
+  if (isDemo) {
+    demoGps ??= new DemoGps();
+    const p = now - demoFixAt >= 1000 && demoGps.at(now - transport.start);
+    if (p) { demoFixAt = now; onFix(p, now, 0); }
+  } else if (watchId == null) {
+    gpsProblem = '';
+    if (navigator.geolocation) watchId = navigator.geolocation.watchPosition((p) => onFix(p.coords, Date.now(), Date.now() - p.timestamp), gpsError, GEO);
+    else gpsProblem = 'GPSなし';
+  }
+}
+
+// ---- 地図（横画面の中央下） ----
+const follower = new Follower();
+const liveMap = new LiveMap($('live-map'));
+let mapPage = false, turnAt = 0;
+// 縦画面・診断・別のページの表示中は、通信もGPSも止める
+const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
+function drawMap() {
+  requestAnimationFrame(drawMap);
+  const show = !!poller && wanted && mapShown();
+  $('live-map').classList.toggle('on', show);
+  if (!poller || (watchId == null && !demoGps && !gpsProblem)) return;
+  const now = Date.now();
+  if (now - turnAt >= 200) {
+    turnAt = now;
+    follower.turn(demoGps ? demoGps.turn(now - transport.start) : sensor.takeTurn('map'), now);
+  }
+  const kmh = poller.get(0x0d, now);
+  const at = follower.step(kmh, now);
+  if (show) liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now);
+}
+
+// ---- 走行の記録 ----
+const REC = 'zrv-record';
+let recOn = false;
+try { recOn = localStorage.getItem(REC) === 'on'; } catch { /* 毎回オフから始まる */ }
+const recorder = new Recorder(new LogStore(), (e) => { $('message').textContent = `走行を記録できませんでした（${e?.message ?? '保存領域が使えません'}）`; });
 function startRecording() {
   if (!recOn || !poller || recorder.trip) return;
   recorder.start({ supported: obd.supported, demo: isDemo });
-  gpsProblem = '';
-  if (isDemo) { demoGps = new DemoGps(); return; }
-  if (!navigator.geolocation) { gpsProblem = 'GPSなし'; return; }
-  watchId = navigator.geolocation.watchPosition((p) => { gpsProblem = ''; recorder.place(p.coords); }, gpsError, GEO);
 }
-function stopRecording() {
-  if (watchId != null) navigator.geolocation.clearWatch(watchId);
-  watchId = null;
-  demoGps = null;
-  recorder.stop();
-}
+function stopRecording() { recorder.stop(); }
 function record(now) {
   const { trip } = recorder;
   if (trip) {
-    if (demoGps) {
-      const ms = now - transport.start;
-      const p = now - recorder.gpsAt >= 1000 && demoGps.at(ms);
-      if (p) recorder.place(p, now);
-      recorder.turn(() => demoGps.turn(ms), now);
-    } else recorder.turn(() => sensor.takeTurn(), now);
+    recorder.turn(() => (demoGps ? demoGps.turn(now - transport.start) : sensor.takeTurn()), now);
     if (poller) recorder.tick(poller.values, readG(), now);
   }
   $('rec').hidden = !trip;
@@ -545,7 +582,14 @@ updates.push(...buildCluster($('cluster-svg'), {
 // 実車のランプ信号はOBD2端子に流れていないので、デモのときだけ点灯する（config.js の showCar が true のとき）
 }, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {}),
 // 空気圧センサーの受信は未対応なので、今はデモのときだけ値が出る
-() => (isDemo && poller ? demoTires(Date.now() - transport.start) : null)));
+() => (isDemo && poller ? demoTires(Date.now() - transport.start) : null), {
+  box: $('live-map'),
+  change: (on, tapped) => {
+    mapPage = on;
+    if (on && tapped && !isDemo) sensor.start(); // トンネルなどでの位置の推定に使う。許可はタップの中でしか求められない
+  },
+}));
+requestAnimationFrame(drawMap);
 setInterval(draw, 100);
 // 準備ができるまでのタップが無視されないよう、ここで初めて押せるようにする
 for (const id of ['connect', 'demo']) $(id).disabled = false;

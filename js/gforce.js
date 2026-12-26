@@ -141,7 +141,7 @@ export class GSensor {
     this.refUp = null;
     this.bias = loadBias(); // 端末座標なので、画面の向きを変えても使える
     this.samples = null; // 調整中だけ配列
-    this.turns = [0, 0, 0]; // 前回取り出してからの回転の合計2通りと、件数
+    this.turns = { record: [0, 0, 0], map: [0, 0, 0] }; // 使い道ごとに、前回取り出してからの回転の合計2通りと、件数
     this.filter = new BumpFilter();
     this.heading = new HeadingLearner(loadYaw());
     this.ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
@@ -189,9 +189,9 @@ export class GSensor {
   }
 
   // 前回からの平均の回転の速さ。なければ null
-  takeTurn() {
-    const [a, b, n] = this.turns;
-    this.turns = [0, 0, 0];
+  takeTurn(user = 'record') {
+    const [a, b, n] = this.turns[user];
+    this.turns[user] = [0, 0, 0];
     return n ? [a / n, b / n] : null;
   }
 
@@ -211,7 +211,7 @@ export class GSensor {
     this.state = 'on';
     const now = Date.now();
     const r = e.rotationRate;
-    if (r && r.alpha != null) turnRates([r.alpha, r.beta, r.gamma], g.up).forEach((v, i) => { this.turns[i] += v; if (i) this.turns[2]++; });
+    if (r && r.alpha != null) turnRates([r.alpha, r.beta, r.gamma], g.up).forEach((v, i) => { for (const s of Object.values(this.turns)) { s[i] += v; if (i) s[2]++; } });
     this.heading.motion(now, g, r && r.alpha != null ? [r.alpha, r.beta, r.gamma] : null);
     this.value = this.filter.push(now, this.heading.toCar(g));
   }

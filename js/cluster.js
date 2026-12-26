@@ -43,7 +43,8 @@ const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLeng
 //      calibrate: (say) => 0G合わせ。結果の文を返す }
 // lampState: () => 点灯中のランプ（car.js の set() に渡す形）
 // tireState: () => { fl, fr, rl, rr }（各 { kPa, temp } か null）。受信していなければ null。省くと空気圧の画面を出さない
-export function buildCluster(svg, g, lampState, tireState) {
+// map: { box: 地図を重ねる要素, change: (表示中か, タップで選んだか) => {} }。省くと地図の画面を出さない
+export function buildCluster(svg, g, lampState, tireState, map) {
   const c = config.landscape;
   const updates = [];
   const add = (...nodes) => svg.append(...nodes);
@@ -319,18 +320,21 @@ export function buildCluster(svg, g, lampState, tireState) {
     }
   };
 
-  // タップで 車両情報 → 空気圧 → 車のアイコン の順に切り替える（使わないものは飛ばす）。選んだものを次回も使う
+  // タップで 車両情報 → 空気圧 → 地図 → 車のアイコン の順に切り替える（使わないものは飛ばす）。選んだものを次回も使う
   const STORE = 'zrv-center';
   const carGroup = S('g');
   carGroup.append(carBox);
-  const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(car ? [['car', carGroup]] : [])];
+  const mapGroup = S('g');
+  mapGroup.append(S('text', { x: 500, y: 400, class: 'small mid hint' }, '接続すると地図を表示'));
+  const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(map ? [['map', mapGroup]] : []), ...(car ? [['car', carGroup]] : [])];
   const center = S('g', { class: pages.length > 1 ? 'center switch' : 'center' });
   center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), ...pages.map(([, node]) => node));
   const dots = pages.length > 1 ? pages.map((_, i) => S('circle', { cx: 500 + (i - (pages.length - 1) / 2) * 14, cy: 473, r: 3, class: 'page-dot' })) : [];
   center.append(...dots);
   let page = 'info';
-  const showPage = (next) => {
+  const showPage = (next, tapped = false) => {
     page = next;
+    map?.change(page === 'map', tapped);
     pages.forEach(([id, node], i) => {
       node.classList.toggle('away', id !== page);
       dots[i]?.classList.toggle('now', id === page);
@@ -339,12 +343,23 @@ export function buildCluster(svg, g, lampState, tireState) {
   let saved;
   try { saved = localStorage.getItem(STORE); } catch { /* 保存が使えなくても切り替えはできる */ }
   showPage(pages.some(([id]) => id === saved) ? saved : 'info');
-  if (pages.length > 1) center.addEventListener('click', (e) => {
+  const turnPage = (e) => {
     e.stopPropagation();
-    showPage(pages[(pages.findIndex(([id]) => id === page) + 1) % pages.length][0]);
+    showPage(pages[(pages.findIndex(([id]) => id === page) + 1) % pages.length][0], true);
     try { localStorage.setItem(STORE, page); } catch { /* 同上 */ }
-  });
+  };
+  if (pages.length > 1) center.addEventListener('click', turnPage);
   add(center);
+  if (map) {
+    // 地図はSVGの中に置けないので、中央下の枠に合わせて上に重ねる
+    map.box.addEventListener('click', turnPage);
+    const place = () => {
+      const w = svg.clientWidth, h = svg.clientHeight, k = Math.min(w / 1000, h / 480);
+      const css = { left: (w - 1000 * k) / 2 + 352 * k, top: (h - 480 * k) / 2 + 322 * k, width: 296 * k, height: 144 * k };
+      for (const [name, v] of Object.entries(css)) map.box.style[name] = `${v}px`;
+    };
+    new ResizeObserver(place).observe(svg);
+  }
 
   // ---- 左右のバッテリー残量計・燃料計 ----
   const side = (id, flip, top, bottom, from, to, warn, mark) => {

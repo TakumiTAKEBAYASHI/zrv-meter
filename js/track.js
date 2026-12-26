@@ -36,7 +36,7 @@ function sampler(list, gap) {
 const integral = (list) => { let s = 0; return list.map((r, i) => { const dt = i ? r[0] - list[i - 1][0] : 0; if (dt < 1000) s += (r[1] * dt) / 1000; return [r[0], s]; }); };
 
 // 回転センサーの軸の並びと符号はブラウザで違うので、GPSの進行方向の変化と比べて決める。合わなければ null
-export function calibrateTurn(turns, fixes, speed) {
+export function turnAxis(turns, fixes, speed) {
   if (turns.length < 50) return null;
   const course = [];
   for (let i = 0; i + 2 < fixes.length; i++) {
@@ -63,6 +63,10 @@ export function calibrateTurn(turns, fixes, speed) {
     const score = 1 - Math.min(plus, minus) / (turned || 1);
     if (turned > 0.5 && score > 0.4 && !(best?.score > score)) best = { score, k, bias, sign: plus < minus ? 1 : -1 };
   }
+  return best;
+}
+export function calibrateTurn(turns, fixes, speed) {
+  const best = turnAxis(turns, fixes, speed);
   return best && turns.map((r) => [r[0], (r[best.k] - best.bias) * RAD * best.sign]);
 }
 

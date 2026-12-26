@@ -48,6 +48,7 @@ async function draw(ctx, node, dx, dy) {
   if (css.display === 'none' || css.visibility === 'hidden') return;
   const box = { x: r.left + dx, y: r.top + dy, width: r.width, height: r.height };
   if (node.tagName.toLowerCase() === 'svg') { await drawSvg(ctx, node, box); return; }
+  if (node.tagName === 'CANVAS') { node.repaint?.(); if (node.width) ctx.drawImage(node, box.x, box.y, box.width, box.height); return; }
   if (!/^(rgba\(.*, 0\)|transparent)$/.test(css.backgroundColor) && r.width && r.height) {
     ctx.fillStyle = css.backgroundColor;
     ctx.beginPath();

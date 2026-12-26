@@ -1,0 +1,99 @@
+// 走行中の地図。表示している間だけ、周辺の地図データを OpenFreeMap から読み込む（場所が配信元に伝わる）
+import { zoomFor } from './follow.js';
+import { CREDIT, mapStyle } from './map-style.js';
+
+const HOST = 'https://tiles.openfreemap.org';
+const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
+const RETRY_MS = 10000;
+const LIB = new URL('../vendor/maplibre/', import.meta.url);
+const NORTH = 'zrv-map-north';
+const wrap = (d) => ((d + 540) % 360) - 180;
+
+let library = null;
+function load() {
+  library ??= import(`${LIB}maplibre-gl.js`).then((lib) => { lib.setWorkerUrl(`${LIB}maplibre-gl-worker.js`); lib.setWorkerCount(1); return lib; })
+    .catch((e) => { library = null; throw e; });
+  return library;
+}
+
+export class LiveMap {
+  constructor(box) {
+    this.box = box;
+    box.innerHTML = `<div class="live-map-canvas"></div>
+      <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
+      <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
+      <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>`;
+    this.here = box.querySelector('.live-map-here');
+    this.text = box.querySelector('.live-map-text');
+    this.needle = box.querySelector('.live-map-north g');
+    this.button = box.querySelector('.live-map-north');
+    this.map = null;
+    this.zoom = null;
+    this.bearing = 0;
+    this.drawnAt = 0;
+    this.retryAt = 0;
+    this.north = false;
+    try { this.north = localStorage.getItem(NORTH) === 'on'; } catch { /* 毎回、進行方向が上から始まる */ }
+    this.button.setAttribute('aria-pressed', this.north);
+    this.button.onclick = (e) => {
+      e.stopPropagation(); // ページの切り替えやメニューを動かさない
+      this.north = !this.north;
+      this.button.setAttribute('aria-pressed', this.north);
+      try { localStorage.setItem(NORTH, this.north ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+    };
+  }
+
+  say(text) { if (this.text.textContent !== text) this.text.textContent = text; }
+
+  async #open(at, now) {
+    if (this.opening || now < this.retryAt) return;
+    this.opening = true;
+    try {
+      const [lib, info] = await Promise.all([load(), fetch(`${HOST}/planet`, { signal: AbortSignal.timeout(15000) }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })]);
+      const { tiles, minzoom, maxzoom } = info;
+      const map = new lib.Map({
+        container: this.box.querySelector('.live-map-canvas'),
+        style: mapStyle({ type: 'vector', tiles, minzoom, maxzoom }, `${HOST}/fonts/{fontstack}/{range}.pbf`),
+        center: [at.lon, at.lat], zoom: 16, interactive: false, attributionControl: false, fadeDuration: 0,
+        pixelRatio: Math.min(2, devicePixelRatio || 1), maxTileCacheSize: 30, localIdeographFontFamily: "'Hiragino Sans', sans-serif",
+      });
+      map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
+      map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
+      this.map = map;
+      this.problem = '';
+    } catch (e) {
+      this.problem = e?.message ?? String(e);
+      this.retryAt = Date.now() + RETRY_MS;
+    }
+    this.opening = false;
+  }
+
+  // at: Follower.step() の値（まだ測位できていなければ null）、note: 地図を出せない理由
+  draw(at, kmh, note, now = Date.now()) {
+    if (now - this.drawnAt < FRAME_MS) return;
+    const dt = Math.min(1, (now - this.drawnAt) / 1000);
+    this.drawnAt = now;
+    this.here.style.display = at && this.map ? '' : 'none';
+    if (!at) { this.say(note || 'GPS待ち…'); return; }
+    if (!this.map) {
+      this.say(this.problem ? '地図を読み込めません' : '地図を準備中…');
+      this.#open(at, now);
+      return;
+    }
+    this.say('');
+    const want = this.north ? 0 : at.heading ?? 0;
+    this.bearing += wrap(want - this.bearing) * (1 - Math.exp(-dt / 0.25));
+    this.zoom ??= zoomFor(kmh);
+    this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / 1.5));
+    const top = this.north ? 0 : this.box.clientHeight * 0.36; // 進行方向が上のときは、前を広く見せる
+    const key = [at.lat.toFixed(6), at.lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), top].join();
+    if (key !== this.key) { // 停車中は描き直さない
+      this.key = key;
+      this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, padding: { top, bottom: 0, left: 0, right: 0 } });
+    }
+    this.here.style.top = `calc(50% + ${top / 2}px)`;
+    this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
+    this.here.classList.toggle('lost', at.lost);
+    this.needle.setAttribute('transform', `rotate(${-this.bearing})`);
+  }
+}
