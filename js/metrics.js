@@ -74,11 +74,13 @@ export const METRICS = {
   aux12v: single(0x42, '12V系電圧', 'V', 1),
 };
 
+// 表示する単位での値（出力は kW から PS に直す）
+export const shown = (metric, value) => (value != null && metric.unit === 'power' && config.powerUnit === 'PS' ? value * 1.35962 : value);
+
 export function toDisplay(metric, value) {
   const isPower = metric.unit === 'power';
-  const ps = isPower && config.powerUnit === 'PS';
   return {
-    text: value == null ? '--' : String((ps ? value * 1.35962 : value).toFixed(metric.digits)).replace(/^-0$/, '0'),
+    text: value == null ? '--' : String(shown(metric, value).toFixed(metric.digits)).replace(/^-0$/, '0'),
     unit: isPower ? config.powerUnit : metric.unit,
   };
 }

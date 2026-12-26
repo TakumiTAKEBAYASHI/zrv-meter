@@ -49,3 +49,36 @@ select { min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; backg
   #elapsed { order: 0; }
   #save { margin-left: 0; }
 }
+
+/* グラフ */
+#graphs { display: none; flex-direction: column; min-width: 0; min-height: 0; }
+.with-graph #graphs { display: flex; flex: 1.8; }
+#graph-bar { display: flex; align-items: center; gap: 6px; }
+#graph-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+#graph-bar button { flex: none; min-height: 38px; padding: 0 11px; font-size: 13px; color: var(--ink2); }
+#graph-bar > button { min-width: 40px; color: var(--ink); font-size: 16px; }
+#graph-chips button[aria-pressed="true"], #graph[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink2); }
+#graph-panels { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.graph { padding-top: 6px; }
+.graph svg { display: block; }
+.graph-head { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; line-height: 1.3; color: var(--ink2); }
+.graph-head b { color: var(--ink); font-weight: 600; font-size: 13px; }
+.graph-head i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; border-radius: 2px; vertical-align: middle; }
+.graph-none { padding: 16px 0; color: var(--ink2); font-size: 14px; }
+.graph-grid { stroke: #2b313b; stroke-width: 1; }
+.graph-grid.zero { stroke: #5b6472; }
+.graph-tick { fill: var(--ink2); font-size: 11px; text-anchor: end; }
+.graph-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graph-now { stroke: #ff4a3d; stroke-width: 1.5; }
+#graph-axis { position: relative; flex: none; height: 17px; color: var(--ink2); font-size: 11px; }
+#graph-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+@media (max-width: 420px) { #controls button { padding: 0 9px; } #play { min-width: 76px; } }
+@media (min-aspect-ratio: 4/3) {
+  .with-graph #map { display: none; }
+  .with-graph #graphs { flex: 1.3; width: 0; }
+}
+@media (max-aspect-ratio: 4/3) { /* 地図が低くなるので、ボタンを横に並べる */
+  .with-graph #zoom { flex-direction: row; top: auto; bottom: 22px; }
+  .with-graph #zoom button { min-height: 38px; }
+  .with-graph #now { max-width: calc(100% - 16px); }
+}

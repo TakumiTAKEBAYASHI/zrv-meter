@@ -33,6 +33,11 @@
       <div id="zoom"><button id="zoom-in" aria-label="地図を拡大">＋</button><button id="zoom-out" aria-label="地図を縮小">−</button><button id="whole" aria-pressed="false">全体</button><button id="fix" aria-pressed="true" hidden>補正</button></div>
       <p id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
     </div>
+    <section id="graphs" aria-label="グラフ">
+      <div id="graph-bar"><div id="graph-chips"></div><button id="graph-out" aria-label="グラフの時間を縮小">−</button><button id="graph-in" aria-label="グラフの時間を拡大">＋</button></div>
+      <div id="graph-panels"></div>
+      <div id="graph-axis"></div>
+    </section>
   </div>
   <div id="controls">
     <button id="back">一覧</button>
@@ -40,6 +45,7 @@
     <input id="seek" type="range" min="0" max="0" step="100" value="0" aria-label="再生位置">
     <span id="elapsed"></span>
     <select id="rate" aria-label="再生の速さ"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option><option value="16">16倍</option></select>
+    <button id="graph" aria-pressed="true">グラフ</button>
     <button id="save">保存</button>
   </div>
   <section id="save-panel" class="panel" hidden>
@@ -52,7 +58,7 @@
 </main>
 <script type="module">
 // 更新直後に新旧のファイルが混ざらないよう、毎回サーバーに最新か確認してから起動する
-const files = ['css/style.css', 'css/car.css', 'css/replay.css', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/share.js', 'js/tires.js', 'js/track.js'];
+const files = ['css/style.css', 'css/car.css', 'css/replay.css', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/graph.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/share.js', 'js/tires.js', 'js/track.js'];
 const wait = new Promise((r) => setTimeout(r, 6000));
 await Promise.race([wait, Promise.all(files.map((f) => fetch(f, { cache: 'no-cache' }).then((res) => res.blob()).catch(() => {})))]);
 for (const css of document.querySelectorAll('link[rel=stylesheet]')) {

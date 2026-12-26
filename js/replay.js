@@ -4,6 +4,7 @@ import { buildCluster } from './cluster.js';
 import { LogStore } from './recorder.js';
 import { Playback, parseLog } from './playback.js';
 import { MapView } from './map.js';
+import { GraphView } from './graph.js';
 import { shareFile } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,8 @@ const updates = buildCluster($('cluster-svg'), {
   calibrate: async () => '再生中は不可',
 }, () => ({}));
 const map = new MapView($('map-view'));
+const graph = new GraphView({ chips: $('graph-chips'), panels: $('graph-panels'), axis: $('graph-axis'), zoomIn: $('graph-in'), zoomOut: $('graph-out') },
+  (t) => { setPlaying(false); seek(t); }, clock);
 
 // ---- 一覧 ----
 async function list() {
@@ -63,6 +66,7 @@ function show(log) {
   $('fix').hidden = !play.fused;
   $('fix').setAttribute('aria-pressed', !!play.fused);
   map.open(play);
+  graph.open(play);
   seek(0);
   setPlaying(true);
 }
@@ -104,6 +108,7 @@ function frame(now) {
       if (now - drawnAt > 90 || !playing) { drawnAt = now; draw(); }
     }
     map.draw(time);
+    graph.draw(time);
   }
   requestAnimationFrame(frame);
 }
@@ -130,6 +135,20 @@ $('fix').onclick = () => {
   $('fix').setAttribute('aria-pressed', on);
   map.refresh();
   draw();
+};
+// グラフを出すか。縦画面では地図の下に、横画面では地図の代わりに出す
+const GRAPH = 'zrv-graph';
+function showGraph(on) {
+  $('stage').classList.toggle('with-graph', on);
+  $('graph').setAttribute('aria-pressed', on);
+}
+let graphOn = true;
+try { graphOn = localStorage.getItem(GRAPH) !== 'off'; } catch { /* 毎回オンから始まる */ }
+showGraph(graphOn);
+$('graph').onclick = () => {
+  graphOn = !graphOn;
+  showGraph(graphOn);
+  try { localStorage.setItem(GRAPH, graphOn ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
 };
 $('save').onclick = save;
 $('save-close').onclick = () => { $('save-panel').hidden = true; };
