@@ -11,6 +11,7 @@ import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
+import { keyFrom, readQr } from './qr.js';
 import { TURN_STEPS, TurnProbe } from './turn-probe.js';
 import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
@@ -491,6 +492,20 @@ $('route-form').onsubmit = async (e) => {
     guide.setKey(key);
     showKey(`使えます（試し: 東京駅→東京タワー ${(r.meters / 1000).toFixed(1)}km）。保存しました。`);
   } catch (error) { showKey(`保存していません。${error.message}`); }
+};
+$('route-qr').onclick = () => $('route-photo').click();
+$('route-photo').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  showKey('QRコードを読み取っています…');
+  try {
+    const text = await readQr(file), key = keyFrom(text);
+    if (!key) return showKey(text ? 'キーのQRコードではないようです。' : 'QRコードが見つかりません。画面いっぱいに、まっすぐ撮り直してください。');
+    $('route-key').value = key;
+    typing();
+    $('route-form').requestSubmit();
+  } catch { showKey('画像を読み取れませんでした。もう一度撮ってください。'); }
 };
 showKey();
 $('dest').onclick = () => { dest.open(); };
