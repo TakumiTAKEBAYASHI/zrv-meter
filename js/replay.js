@@ -1,5 +1,5 @@
 // 記録した走行を、メーターと地図を並べて再生する
-import { METRICS, toDisplay } from './metrics.js';
+import { METRICS, lampsFrom, toDisplay } from './metrics.js';
 import { buildCluster } from './cluster.js';
 import { LogStore } from './recorder.js';
 import { Playback, parseLog } from './playback.js';
@@ -21,7 +21,7 @@ const updates = buildCluster($('cluster-svg'), {
   state: () => (play ? 'norecord' : ''),
   start: () => {},
   calibrate: async () => '再生中は不可',
-}, () => ({}));
+}, () => (play ? lampsFrom((pid) => play.value(pid, time)) : {}));
 const map = new MapView($('map-view'));
 const graph = new GraphView({ chips: $('graph-chips'), panels: $('graph-panels'), axis: $('graph-axis'), zoomIn: $('graph-in'), zoomOut: $('graph-out') },
   (t) => { setPlaying(false); seek(t); }, clock);

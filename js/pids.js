@@ -53,3 +53,8 @@ export function formatPid(pid, value) {
 export const RANGE = 0x284004;
 export const RANGE_AT = { ecu: '28', did: '4004', byte: 46 };
 export const RANGE_NAMES = ['P', 'R', 'N', 'D'];
+// ブレーキランプ（ペダルを踏むと1）はシフトレンジと同じ応答の中、ライトはメーターのコンピューター（60）の 7020。
+// どちらも同じ実車で、操作した間だけ変わることを確認した（2026-12-26）
+export const BRAKE = 0x284004_01, LIGHT = 0x607020_01;
+export const BRAKE_AT = { byte: 15, bit: 0x01 };
+export const LIGHT_AT = { ecu: '60', did: '7020', byte: 19, bit: 0x04 };

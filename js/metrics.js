@@ -1,6 +1,6 @@
 // 画面に出せる項目。v(pid) は新しい値、なければ null を返す。
 import { config } from './config.js';
-import { RANGE } from './pids.js';
+import { BRAKE, LIGHT, RANGE, RANGE_NAMES } from './pids.js';
 
 const LHV_KJ_PER_G = 43.5; // ガソリンの発熱量
 const FUEL_G_PER_L = 745;
@@ -75,6 +75,9 @@ export const METRICS = {
   load: single(0x04, 'エンジン負荷', '%'),
   aux12v: single(0x42, '12V系電圧', 'V', 1),
 };
+
+// 車のアイコンに出すランプ。v: 番号 → 値。ウインカーは読み取り方が見つかっていない
+export const lampsFrom = (v) => ({ brake: v(BRAKE) === 1, tail: v(LIGHT) === 1, head: v(LIGHT) === 1, back: RANGE_NAMES[v(RANGE)] === 'R' });
 
 // 表示する単位での値（出力は kW から PS に直す）
 export const shown = (metric, value) => (value != null && metric.unit === 'power' && config.powerUnit === 'PS' ? value * 1.35962 : value);

@@ -1,5 +1,5 @@
 // ELM327との会話と、CAN応答の組み立て
-import { PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
+import { BRAKE, BRAKE_AT, LIGHT, LIGHT_AT, PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
 import { ALLOWED_DIDS } from './shift-probe.js';
 import { LAMP_DIDS } from './lamp-probe.js';
 
@@ -253,15 +253,26 @@ export class Obd {
   }
 
   // シフトレンジの番号。読めなければ null
-  async readRange() {
-    return (await this.readDid(RANGE_AT.ecu, RANGE_AT.did))?.[RANGE_AT.byte] ?? null;
+  async readRange() { return (await this.readBody())?.range ?? null; }
+
+  // シフトレンジとブレーキランプ。1回の応答に両方入っている。読めなければ null
+  async readBody() {
+    const b = await this.readDid(RANGE_AT.ecu, RANGE_AT.did);
+    return b?.[RANGE_AT.byte] == null ? null : { range: b[RANGE_AT.byte], brake: b[BRAKE_AT.byte] & BRAKE_AT.bit ? 1 : 0 };
   }
 
-  // シフトレンジを読める車なら、対応項目に加える
+  // ライトがついていれば1、消えていれば0、読めなければ null
+  async readLight() {
+    const b = await this.readDid(LIGHT_AT.ecu, LIGHT_AT.did);
+    return b?.[LIGHT_AT.byte] == null ? null : b[LIGHT_AT.byte] & LIGHT_AT.bit ? 1 : 0;
+  }
+
+  // シフトレンジ・ブレーキ・ライトを読める車なら、対応項目に加える
   async findRange() {
     for (let i = 0; i < 2; i++) {
       if (await this.readRange().catch(() => null) == null) continue;
-      this.supported.add(RANGE);
+      this.supported.add(RANGE).add(BRAKE);
+      if (await this.readLight().catch(() => null) != null) this.supported.add(LIGHT);
       return;
     }
   }

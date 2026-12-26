@@ -370,10 +370,12 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const dots = pages.length > 1 ? pages.map((_, i) => S('circle', { cx: 500 + (i - (pages.length - 1) / 2) * 14, cy: 473, r: 3, class: 'page-dot' })) : [];
   center.append(...dots);
   let page = 'info', wide = 0;
+  const showing = () => { svg.dataset.page = wide ? 'map' : page; };
   const showPage = (next, tapped = false) => {
     page = next;
     map?.change(page === 'map' || wide > 0, tapped);
     center.classList.toggle('on-map', page === 'map');
+    showing();
     pages.forEach(([id, node], i) => {
       node.classList.toggle('away', id !== page);
       dots[i]?.classList.toggle('now', id === page);
@@ -412,6 +414,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     const squeeze = (m) => {
       const turned = (wide > 0) !== (m > 0);
       wide = m;
+      showing();
       for (const f of squeezes) f(m);
       lower.style.opacity = m ? Math.max(0, 1 - m * 1.6) : '';
       lower.classList.toggle('covered', m > 0);

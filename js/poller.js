@@ -1,13 +1,15 @@
 // 表示に必要な項目だけを繰り返し読む。変化の速い項目は毎回、遅い項目は順番に
-import { PIDS, RANGE } from './pids.js';
+import { BRAKE, LIGHT, PIDS, RANGE } from './pids.js';
 
 const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49]);
 const FAST_TTL = 3000;
 const SLOW_TTL = 20000;
 const RANGE_TTL = 6000;
-export const ttl = (pid) => (pid === RANGE ? RANGE_TTL : FAST.has(pid) ? FAST_TTL : SLOW_TTL);
+export const ttl = (pid) => (pid === RANGE || pid === BRAKE ? RANGE_TTL : FAST.has(pid) ? FAST_TTL : SLOW_TTL);
 // シフトレンジは問い合わせ先の切り替えに時間がかかるので、間隔をあけて読む。操作の多い低速では短く
 const RANGE_MS = 1000, RANGE_MOVING_MS = 2500, RANGE_SLOW_KMH = 10;
+// 車のアイコンを出している間は、ブレーキランプのために短い間隔で読む。ライトは変化が少ないので長く
+const LAMP_MS = 700, LIGHT_MS = 5000;
 // 燃料はタンクの中で揺れて値が上下するので、直近の中央値を表示に使う（記録には元の値を残す）
 export const STEADY_MS = new Map([[0x2f, 300000]]);
 export function median(numbers) {
@@ -26,7 +28,8 @@ export class Poller {
     this.values = new Map();
     this.history = new Map(); // STEADY_MS の項目だけ。PID → [時刻, 値] の列
     this.range = obd.supported.has(RANGE) && pids.includes(RANGE);
-    this.rangeAt = -Infinity;
+    this.rangeAt = this.lightAt = -Infinity;
+    this.lamps = false; // 車のアイコンを表示中か
     this.groups = obd.routes.map((r) => ({
       fast: this.fast.filter((p) => r.pids.includes(p)),
       slow: this.slow.filter((p) => r.pids.includes(p)),
@@ -71,10 +74,19 @@ export class Poller {
 
   async #readRange(now) {
     const moving = (this.get(0x0d, now) ?? 0) > RANGE_SLOW_KMH;
-    if (!this.range || now - this.rangeAt < (moving ? RANGE_MOVING_MS : RANGE_MS)) return;
+    if (!this.range) return;
+    if (this.lamps && this.obd.supported.has(LIGHT) && now - this.lightAt >= LIGHT_MS) {
+      this.lightAt = now;
+      const light = await this.obd.readLight();
+      if (light != null) this.#store(LIGHT, light, Date.now());
+      return; // 1周に両方は読まず、速度などを待たせない
+    }
+    if (now - this.rangeAt < (this.lamps ? LAMP_MS : moving ? RANGE_MOVING_MS : RANGE_MS)) return;
     this.rangeAt = now;
-    const value = await this.obd.readRange();
-    if (value != null) this.#store(RANGE, value, Date.now());
+    const body = await this.obd.readBody();
+    if (!body) return;
+    this.#store(RANGE, body.range, Date.now());
+    this.#store(BRAKE, body.brake, Date.now());
   }
 
   // 通信が途切れたら例外を投げて終わる

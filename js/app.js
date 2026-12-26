@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
+import { METRICS, enginePowerMethod, lampsFrom, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2, RANGE, RANGE_NAMES } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
@@ -108,6 +108,7 @@ let speedAt = 0;
 function draw() {
   const now = Date.now();
   const v = (pid) => poller?.get(pid, now) ?? null;
+  if (poller) poller.lamps = $('cluster-svg').dataset.page === 'car' && $('cluster').getClientRects().length > 0;
   const method = obd && enginePowerMethod(obd.supported);
   const info = { estimated: !!method && method.id !== 'トルク' };
   for (const u of updates) {
@@ -593,8 +594,8 @@ updates.push(...buildCluster($('cluster-svg'), {
     sensor.setBias(bias);
     return '調整しました';
   },
-// 実車のランプ信号はOBD2端子に流れていないので、デモのときだけ点灯する（config.js の showCar が true のとき）
-}, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : {}),
+// 車のアイコンのランプ。デモは左右のウインカーも動く
+}, () => (isDemo && poller ? demoLamps(Date.now() - transport.start) : lampsFrom((pid) => poller?.get(pid) ?? null)),
 // 空気圧センサーの受信は未対応なので、今はデモのときだけ値が出る
 () => (isDemo && poller ? demoTires(Date.now() - transport.start) : null), {
   box: $('live-map'),

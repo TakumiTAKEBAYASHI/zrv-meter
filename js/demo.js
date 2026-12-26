@@ -158,7 +158,7 @@ export class DemoTransport {
     const turn = { left: 0x20, right: 0x10 }[this.lamp] ?? 0;
     const meter = [0xff, (Math.random() < 0.5 ? turn : 0) | (this.lamp === 'light' ? 0x80 : 0)];
     const id = [parseInt(did.slice(0, 2), 16), parseInt(did.slice(2), 16)];
-    const body = { '18DAF128 4004': abs, '18DAF160 7033': meter, '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
+    const body = { '18DAF128 4004': abs, '18DAF160 7033': meter, '18DAF160 7020': Array.from({ length: 53 }, (_, i) => (i === 19 && this.lamp === 'light' ? 0x04 : 0)), '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
     return this.#frames(ecu, body ? [0x62, ...id, ...body] : [0x7f, 0x22, 0x31]).join('\r');
   }
 
