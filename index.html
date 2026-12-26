@@ -30,6 +30,7 @@
     <button id="copy">結果をコピー</button>
     <button id="probe" disabled>シフトレンジを調べる</button>
     <button id="lamp-probe" disabled>ランプを調べる</button>
+    <button id="turn-probe" disabled>ウインカーを調べる</button>
   </div>
   <section id="probe-panel" class="panel" hidden>
     <p id="probe-text" role="status"></p>
@@ -66,14 +67,25 @@
   <a id="logs" class="button" href="replay.html">記録を見る</a>
 </footer>
 <section id="dest-panel" role="dialog" aria-label="目的地" hidden>
-  <form class="row">
+  <form class="row dest-form">
     <input type="search" enterkeyhint="search" autocomplete="off" placeholder="施設名・住所" aria-label="施設名・住所">
     <button class="primary">検索</button>
     <button type="button" class="dest-close">閉じる</button>
   </form>
-  <p role="status"></p>
+  <p class="dest-text" role="status"></p>
   <ul></ul>
   <button type="button" class="dest-clear">目的地を消す</button>
+  <details>
+    <summary>ルートの設定</summary>
+    <form id="route-form" class="row">
+      <input id="route-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="openrouteservice のキー" aria-label="openrouteservice のキー">
+      <button>確かめて保存</button>
+    </form>
+    <p id="route-state" role="status"></p>
+    <label><input id="route-tolls" type="checkbox"> 有料道路を避ける</label>
+    <button type="button" id="route-forget" hidden>キーを消す</button>
+    <p class="dest-note">キーは <a href="https://account.heigit.org/signup" target="_blank" rel="noopener">HeiGIT の無料登録</a>で取れます。このブラウザの中だけに保存します。ルートの計算では、現在地と目的地の位置を openrouteservice に送ります。渋滞や通行止めは反映されません。実際の標識に従ってください。</p>
+  </details>
   <p class="dest-note">検索の言葉とおおよその現在地を、施設名は <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>（© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors）に送ります。住所は先に国土地理院へ言葉だけを送り、見つからなければ Photon にも尋ねます。</p>
 </section>
 <section id="shot-panel" role="dialog" aria-label="撮影した画像" hidden>
@@ -87,7 +99,7 @@
 </section>
 <script type="module">
 // 更新直後に新旧のファイルが混ざらないよう、毎回サーバーに最新か確認してから起動する
-const files = ['css/style.css', 'css/car.css', 'js/app.js', 'js/ble.js', 'js/capture.js', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/destination.js', 'js/elm.js', 'js/follow.js', 'js/gforce.js', 'js/graph.js', 'js/lamp-probe.js', 'js/live-map.js', 'js/map-style.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/places.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/share.js', 'js/shift-probe.js', 'js/slide.js', 'js/tires.js', 'js/track.js'];
+const files = ['css/style.css', 'css/car.css', 'js/app.js', 'js/ble.js', 'js/capture.js', 'js/car.js', 'js/cluster.js', 'js/config.js', 'js/demo.js', 'js/destination.js', 'js/elm.js', 'js/follow.js', 'js/gforce.js', 'js/graph.js', 'js/lamp-probe.js', 'js/live-map.js', 'js/map-style.js', 'js/map.js', 'js/metrics.js', 'js/pids.js', 'js/places.js', 'js/playback.js', 'js/poller.js', 'js/recorder.js', 'js/replay.js', 'js/route.js', 'js/share.js', 'js/shift-probe.js', 'js/slide.js', 'js/tires.js', 'js/track.js', 'js/turn-probe.js'];
 const wait = new Promise((r) => setTimeout(r, 6000));
 const dates = await Promise.race([wait, Promise.all(files.map((f) =>
   fetch(f, { cache: 'no-cache' }).then(async (res) => { await res.blob(); return Date.parse(res.headers.get('last-modified')); }).catch(() => NaN)))]);

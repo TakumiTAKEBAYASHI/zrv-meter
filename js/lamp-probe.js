@@ -18,11 +18,14 @@ export const LAMP_STEPS = [
   { id: 'off2', name: '消灯2', ask: 'ライトを消して、最初と同じ状態に戻して' },
 ];
 const REPEAT = 5; // 点滅は、続けて読んだ値が変わることで見分ける
-const BLINKS = new Set(['left', 'right']);
+const BLINKS = new Set(['left', 'right', 'hazard']);
 const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 
 export class LampProbe extends ShiftProbe {
-  constructor(readDid, stopped) { super(readDid, stopped, { targets: LAMP_TARGETS, repeat: REPEAT }); }
+  constructor(readDid, stopped) {
+    super(readDid, stopped, { targets: LAMP_TARGETS, repeat: REPEAT });
+    this.steps = LAMP_STEPS;
+  }
 
   // 消灯のときは決まった値で、操作したときだけ変わるビット。同じ変わり方のビットは、バイトごとにまとめる
   changes() {
@@ -55,7 +58,7 @@ export class LampProbe extends ShiftProbe {
   }
 
   report(full = false) {
-    const name = (id) => LAMP_STEPS.find((s) => s.id === id).name;
+    const name = (id) => this.steps.find((s) => s.id === id).name;
     const all = this.changes();
     const shown = full ? all : all.slice(0, 14);
     const lines = [

@@ -10,6 +10,8 @@ const LIB = new URL('../vendor/maplibre/', import.meta.url);
 const NORTH = 'zrv-map-north';
 const wrap = (d) => ((d + 540) % 360) - 180;
 
+const line = (points) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points ?? [] } });
+
 let library = null;
 function load() {
   library ??= import(`${LIB}maplibre-gl.js`).then((lib) => { lib.setWorkerUrl(`${LIB}maplibre-gl-worker.js`); lib.setWorkerCount(1); return lib; })
@@ -72,15 +74,23 @@ export class LiveMap {
     this.box.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
   }
 
-  #drawDest(at) {
+  // points: [[経度, 緯度]…] か null
+  setRoute(points, credit) {
+    this.route = points;
+    this.box.querySelector('.live-map-credit').textContent = points ? `${credit} | ${CREDIT}` : CREDIT;
+    this.map?.getSource('route')?.setData(line(points));
+  }
+
+  #drawDest(at, left, note) {
     const { dest } = this;
     this.chip.style.display = dest ? '' : 'none';
     this.pin.style.display = 'none';
     if (!dest) return;
     const { m, deg } = toward(at, dest);
-    const text = m < 40 ? '到着' : distanceText(m);
+    const text = m < 40 ? '到着' : left ? `${distanceText(left.m)}${left.time ? `・約${left.time}` : ''}` : `直線${distanceText(m)}`;
+    const name = note || (left?.off ? 'ルートから外れています' : dest.name);
     if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
-    if (this.chip.children[2].textContent !== dest.name) this.chip.children[2].textContent = dest.name;
+    if (this.chip.children[2].textContent !== name) this.chip.children[2].textContent = name;
     this.chip.firstChild.firstChild.setAttribute('transform', `rotate(${deg - this.bearing})`);
     const p = this.map.project([dest.lon, dest.lat]);
     if (m > 50000 || p.x < 0 || p.y < 0 || p.x > this.box.clientWidth || p.y > this.box.clientHeight + 30) return;
@@ -105,6 +115,7 @@ export class LiveMap {
       });
       map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
       map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
+      map.once('load', () => map.getSource('route').setData(line(this.route)));
       this.map = map;
       this.problem = '';
     } catch (e) {
@@ -115,7 +126,7 @@ export class LiveMap {
   }
 
   // at: Follower.step() の値（まだ測位できていなければ null）、note: 地図を出せない理由
-  draw(at, kmh, note, now = Date.now()) {
+  draw(at, kmh, note, now = Date.now(), left = null, routeNote = '') {
     if (now - this.drawnAt < FRAME_MS) return;
     const dt = Math.min(1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
@@ -138,7 +149,7 @@ export class LiveMap {
       this.key = key;
       this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, padding: { top, bottom: 0, left: 0, right: 0 } });
     }
-    this.#drawDest(at);
+    this.#drawDest(at, left, routeNote);
     this.here.style.top = `calc(50% + ${top / 2}px)`;
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);

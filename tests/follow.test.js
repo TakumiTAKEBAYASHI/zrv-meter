@@ -88,7 +88,7 @@ test('速いほど広い範囲を表示する', () => {
 test('地図の各層は、読み込むデータを正しく指している', () => {
   const s = mapStyle({ type: 'vector', tiles: [] }, 'g');
   assert.equal(new Set(s.layers.map((l) => l.id)).size, s.layers.length);
-  for (const l of s.layers) assert.ok(l.type === 'background' || (s.sources[l.source] && l['source-layer']), l.id);
+  for (const l of s.layers) assert.ok(l.type === 'background' || (s.sources[l.source] && (l.source === 'route' || l['source-layer'])), l.id);
 });
 
 test('回転の値は、記録と地図で別々に取り出せる', () => {

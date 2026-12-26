@@ -16,7 +16,7 @@ export function mapStyle(source, glyphs) {
   });
   const major = text('#e3e8ee', 12), minor = text('#aeb7c2', 11);
   return {
-    version: 8, glyphs, sources: { map: source },
+    version: 8, glyphs, sources: { map: source, route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': '#11151b' } },
       layer('park', 'fill', 'landcover', { filter: is('wood', 'grass'), paint: { 'fill-color': '#15221c' } }),
@@ -28,6 +28,8 @@ export function mapStyle(source, glyphs) {
       road('middle', ['secondary', 'tertiary'], '#4f5c6c', width(11, 0.8, 14, 2.5, 16, 7, 18, 18)),
       road('large', ['trunk', 'primary'], '#8a7440', width(9, 0.8, 14, 3.2, 16, 9, 18, 22)),
       road('highway', ['motorway'], '#3f7d5c', width(8, 1, 14, 4, 16, 10, 18, 24)),
+      { id: 'route-edge', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#08233f', 'line-width': width(9, 6, 14, 10, 18, 26) } },
+      { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#3fa2ff', 'line-width': width(9, 3.5, 14, 6.5, 18, 18) } },
       label('road-name', 'transportation_name', minor, { minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320 } }),
       label('station', 'poi', major, { minzoom: 13, filter: ['==', ['get', 'class'], 'railway'] }),
       label('town', 'place', minor, { filter: is('suburb', 'quarter', 'neighbourhood', 'village'), maxzoom: 16 }),

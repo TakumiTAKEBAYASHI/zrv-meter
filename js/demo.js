@@ -147,7 +147,7 @@ export class DemoTransport {
       return did === '2001' ? this.#frames('18DAF101', [0x62, 0x20, 0x01, 6, 0x83, 4, 0, 0, 0, 0, 0, 0, 0x37, 0xd2]).join('\r') : 'NO DATA';
     }
     const ecu = `18DAF1${this.header?.slice(2, 4)}`;
-    if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160' || ecu === '18DAF128')) return 'NO DATA';
+    if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160' || ecu === '18DAF128' || ecu === '18DAF14A')) return 'NO DATA';
     const s = ((Date.now() - this.start) / 1000) % 40;
     const at = this.range?.[0] ?? (s > 37 && s < 39 ? 'P' : 'D');
     const abs = Array(53).fill(0); // 実車と同じ場所にレンジを入れる
@@ -157,8 +157,9 @@ export class DemoTransport {
     // メーターのウインカーと ライトは、練習用の仮の場所
     const turn = { left: 0x20, right: 0x10 }[this.lamp] ?? 0;
     const meter = [0xff, (Math.random() < 0.5 ? turn : 0) | (this.lamp === 'light' ? 0x80 : 0)];
+    const lit = { left: 0x40, right: 0x80, hazard: 0xc0 }[this.lamp] ?? 0;
     const id = [parseInt(did.slice(0, 2), 16), parseInt(did.slice(2), 16)];
-    const body = { '18DAF128 4004': abs, '18DAF160 7033': meter, '18DAF160 7020': Array.from({ length: 53 }, (_, i) => (i === 19 && this.lamp === 'light' ? 0x04 : 0)), '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
+    const body = { '18DAF14A 5100': [1, 2, 3], '18DAF14A 5123': [0x11, Math.random() < 0.5 ? lit : 0], '18DAF128 4004': abs, '18DAF160 7033': meter, '18DAF160 7020': Array.from({ length: 53 }, (_, i) => (i === 19 && this.lamp === 'light' ? 0x04 : 0)), '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
     return this.#frames(ecu, body ? [0x62, ...id, ...body] : [0x7f, 0x22, 0x31]).join('\r');
   }
 

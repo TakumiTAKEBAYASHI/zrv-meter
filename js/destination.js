@@ -12,11 +12,11 @@ export class Destination {
     const $ = (s) => panel.querySelector(s);
     this.input = $('input');
     this.list = $('ul');
-    this.text = $('[role=status]');
+    this.text = $('.dest-text');
     this.clear = $('.dest-clear');
     this.at = read(STORE);
     this.turn = 0;
-    $('form').onsubmit = (e) => { e.preventDefault(); this.input.blur(); this.#search(); };
+    $('.dest-form').onsubmit = (e) => { e.preventDefault(); this.input.blur(); this.#search(); };
     $('.dest-close').onclick = () => this.close();
     this.clear.onclick = () => { this.set(null); this.close(); };
   }

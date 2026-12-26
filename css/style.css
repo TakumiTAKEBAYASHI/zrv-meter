@@ -217,11 +217,16 @@ body.menu footer.quiet { display: flex; }
 /* 目的地 */
 #dest-panel { position: fixed; z-index: 2; inset: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--bg); }
 #dest-panel .row { flex-wrap: nowrap; margin: 0 0 8px; }
-#dest-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--track); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 17px; }
+#dest-panel input:not([type=checkbox]) { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--track); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 17px; }
 #dest-panel ul { margin: 8px 0; padding: 0; list-style: none; }
 #dest-panel li button { width: 100%; margin-bottom: 6px; padding: 8px 14px; text-align: left; }
 #dest-panel li strong, #dest-panel li span { display: block; }
 #dest-panel li span { font-size: 13px; color: var(--ink2); }
+#dest-panel details { margin: 14px 0; }
+#dest-panel summary { padding: 10px 0; font-weight: 600; }
+#dest-panel label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#dest-panel label input { width: 22px; height: 22px; }
+#route-state { font-size: 14px; }
 .dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
 .dest-note a { color: inherit; }
 

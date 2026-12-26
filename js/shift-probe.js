@@ -30,7 +30,7 @@ export class ShiftProbe {
     this.samples = []; // [{ range, values: Map('10 2321' → [バイト列…]) }]
   }
 
-  async #check() {
+  async check() {
     if (!await this.stopped()) throw new Error('停車中か確認できないため、中止しました');
   }
 
@@ -40,17 +40,17 @@ export class ShiftProbe {
       const key = `${ecu} ${did}`;
       values.set(key, [...(values.get(key) ?? []), bytes]);
     };
-    await this.#check();
+    await this.check();
     if (!this.found) {
       const found = [];
       const total = this.targets.reduce((sum, t) => sum + t.dids.length, 0);
       let done = 0;
       for (const { ecu, dids } of this.targets) {
-        await this.#check();
+        await this.check();
         let silent = 0;
         for (const [n, did] of dids.entries()) {
           if (n % 8 === 0) progress(`項目を探しています… ${Math.floor(((done + n) / total) * 100)}%`);
-          if (n && n % 8 === 0) await this.#check();
+          if (n && n % 8 === 0) await this.check();
           const bytes = await this.readDid(ecu, did);
           silent = bytes === undefined ? silent + 1 : -Infinity;
           if (silent === 2) break; // このコンピューターは返事をしない
@@ -62,13 +62,13 @@ export class ShiftProbe {
     }
     for (let n = 0; n < this.repeat; n++) {
       progress(`読んでいます… ${n + 1}/${this.repeat}`);
-      await this.#check();
+      await this.check();
       for (const { ecu, did } of this.found) {
         const bytes = await this.readDid(ecu, did);
         if (bytes) keep(ecu, did, bytes);
       }
     }
-    await this.#check();
+    await this.check();
     this.samples.push({ range, values });
   }
 

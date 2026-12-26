@@ -2,11 +2,13 @@
 import { BRAKE, BRAKE_AT, LIGHT, LIGHT_AT, PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
 import { ALLOWED_DIDS } from './shift-probe.js';
 import { LAMP_DIDS } from './lamp-probe.js';
+import { WIDE_DID } from './turn-probe.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
 // ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジと、レンジやランプを調べる候補に限る。
+// ウインカーを調べている間（wide）だけ、2000〜8FFF の読み取りも許す。
 // ATで始まるものはユニット自身の設定で、車には送られない
 const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DBEFF1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 
@@ -18,6 +20,7 @@ export class ElmSession {
     this.log = log;
     this.buffer = '';
     this.pending = null;
+    this.wide = false;
     this.tail = Promise.resolve();
     transport.onData = (text) => this.#receive(text);
   }
@@ -36,7 +39,7 @@ export class ElmSession {
 
   // 同時に1つだけ送る
   command(cmd, timeout = 3000) {
-    if (!allowed(cmd)) return Promise.reject(new Error(`許可されていないコマンド: ${cmd}`));
+    if (!allowed(cmd) && !(this.wide && WIDE_DID.test(cmd))) return Promise.reject(new Error(`許可されていないコマンド: ${cmd}`));
     const run = this.tail.then(() => this.#exchange(cmd, timeout));
     this.tail = run.catch(() => {});
     return run;

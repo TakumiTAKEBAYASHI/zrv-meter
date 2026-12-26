@@ -11,6 +11,8 @@ import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
+import { TURN_STEPS, TurnProbe } from './turn-probe.js';
+import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
 import { Destination } from './destination.js';
 import { Follower } from './follow.js';
@@ -144,7 +146,7 @@ function buttons() {
   $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
   $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
-  $('probe').disabled = $('lamp-probe').disabled = !poller || busy;
+  $('probe').disabled = $('lamp-probe').disabled = $('turn-probe').disabled = !poller || busy;
 }
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
@@ -323,6 +325,11 @@ const PROBES = {
     steps: LAMP_STEPS.map((s, i) => ({ ...s, skip: !s.id.startsWith('off'), ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
     pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
   },
+  turn: {
+    title: 'ウインカー', Probe: TurnProbe, parked: true, wide: true,
+    steps: TURN_STEPS.map((s, i) => ({ ...s, skip: false, ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。最初の調査は10分ほどかかります。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
+    pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
+  },
 };
 let probeReport = '';
 let probing = null; // { probe, step, of, reading }
@@ -348,6 +355,7 @@ async function startProbe(kind) {
     if (kind.parked && current.supported.has(RANGE) && (await current.readRange() ?? await current.readRange()) !== 0) throw new Error('P に入っていることを確認できないため、中止しました');
     return true;
   };
+  current.elm.wide = !!kind.wide;
   probing = { kind, probe: new kind.Probe((ecu, did) => current.readDid(ecu, did), stopped), step: 0, of: current };
   $('probe-panel').hidden = false;
   $('probe-result').hidden = $('probe-shot').hidden = true;
@@ -366,7 +374,8 @@ async function probeStep() {
     if (probing === p) endProbe(e.message);
     return;
   }
-  if (probing === p) probeNext();
+  if (probing !== p) return;
+  if (p.probe.finished) endProbe(p.probe.finished); else probeNext();
 }
 function probeNext() {
   if (++probing.step < probing.kind.steps.length) probeAsk();
@@ -375,6 +384,7 @@ function probeNext() {
 function endProbe(text) {
   const p = probing;
   probing = null;
+  p.of.elm.wide = false;
   if (p.probe.samples.length) {
     probeReport = `\n--- ${p.kind.title}調査 ---\n${p.probe.report(true)}`;
     $('probe-result').textContent = p.probe.report();
@@ -453,9 +463,30 @@ let hereNow = null;
 const dest = new Destination($('dest-panel'), {
   here: () => hereNow,
   locked: () => !isDemo && poller?.get(0x0d) > 0, // 走行中は操作させない
-  changed: (place) => { liveMap.dest = place; },
+  changed: (place) => { liveMap.dest = place; guide.set(place); },
 });
+const guide = new RouteGuide((points) => liveMap.setRoute(points, ROUTE_CREDIT));
 liveMap.dest = dest.at;
+guide.set(dest.at);
+// ルートの設定。キーは画面に出さず、診断結果にも入れない
+const showKey = (text) => { $('route-state').textContent = text ?? (guide.key ? 'キーは設定済みです。' : 'キーがないので、直線距離だけを表示します。'); $('route-forget').hidden = !guide.key; };
+$('route-tolls').checked = guide.avoidTolls;
+$('route-tolls').onchange = (e) => guide.setAvoidTolls(e.target.checked);
+$('route-forget').onclick = () => { guide.setKey(''); showKey('キーを消しました。'); };
+$('route-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $('route-key').value.trim();
+  if (!key) return;
+  showKey('確かめています…');
+  try {
+    // 自分の位置は送らず、東京駅から東京タワーまでで試す
+    const r = await fetchRoute({ lat: 35.6812, lon: 139.7671 }, { lat: 35.6586, lon: 139.7454 }, key);
+    $('route-key').value = '';
+    guide.setKey(key);
+    showKey(`使えます（試し: 東京駅→東京タワー ${(r.meters / 1000).toFixed(1)}km）。保存しました。`);
+  } catch (error) { showKey(`保存していません。${error.message}`); }
+};
+showKey();
 $('dest').onclick = () => { dest.open(); };
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
@@ -473,7 +504,9 @@ function drawMap() {
   }
   const kmh = poller.get(0x0d, now);
   const at = hereNow = follower.step(kmh, now);
-  if (show) liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now);
+  if (!show) return;
+  const left = guide.update(at, now, !isDemo); // デモは同じ道を回り続けるので、引き直さない
+  liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now, left ? { ...left, time: left.s == null ? '' : minutesText(left.s) } : null, guide.problem || (guide.busy ? 'ルートを計算中…' : ''));
 }
 
 // ---- 走行の記録 ----
@@ -547,6 +580,7 @@ $('copy').onclick = copy;
 $('save').onclick = save;
 $('probe').onclick = () => startProbe(PROBES.shift);
 $('lamp-probe').onclick = () => startProbe(PROBES.lamp);
+$('turn-probe').onclick = () => startProbe(PROBES.turn);
 $('probe-read').onclick = probeStep;
 $('probe-skip').onclick = probeNext;
 $('probe-shot').onclick = () => shoot($('probe-panel'));
