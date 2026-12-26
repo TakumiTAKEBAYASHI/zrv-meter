@@ -1,6 +1,7 @@
 // 走行中の地図。表示している間だけ、周辺の地図データを OpenFreeMap から読み込む（場所が配信元に伝わる）
 import { zoomFor } from './follow.js';
 import { CREDIT, mapStyle } from './map-style.js';
+import { distanceText, toward } from './places.js';
 
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
@@ -17,9 +18,12 @@ function load() {
 }
 
 export class LiveMap {
-  constructor(box) {
+  // hold: (場所) => {}。地図を長押しした
+  constructor(box, hold) {
     this.box = box;
     box.innerHTML = `<div class="live-map-canvas"></div>
+      <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
+      <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>`;
@@ -27,6 +31,10 @@ export class LiveMap {
     this.text = box.querySelector('.live-map-text');
     this.needle = box.querySelector('.live-map-north g');
     this.button = box.querySelector('.live-map-north');
+    this.pin = box.querySelector('.live-map-pin');
+    this.chip = box.querySelector('.live-map-dest');
+    this.dest = null;
+    this.#hold(hold);
     this.map = null;
     this.zoom = null;
     this.bearing = 0;
@@ -41,6 +49,44 @@ export class LiveMap {
       this.button.setAttribute('aria-pressed', this.north);
       try { localStorage.setItem(NORTH, this.north ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
     };
+  }
+
+  #hold(hold) {
+    let timer = 0, from = null, held = false;
+    const stop = () => { clearTimeout(timer); from = null; };
+    this.box.addEventListener('pointerdown', (e) => {
+      stop();
+      held = false;
+      if (!this.map || !e.isPrimary || e.target.closest('button')) return;
+      from = [e.clientX, e.clientY];
+      timer = setTimeout(() => {
+        const r = this.box.getBoundingClientRect(), p = this.map.unproject([from[0] - r.left, from[1] - r.top]);
+        held = true;
+        hold({ name: '地図で選んだ場所', lat: p.lat, lon: p.lng });
+      }, 600);
+    });
+    this.box.addEventListener('pointermove', (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop(); });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) this.box.addEventListener(type, stop);
+    this.box.addEventListener('contextmenu', (e) => e.preventDefault());
+    // 長押しの終わりを、タップとして扱わない
+    this.box.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  }
+
+  #drawDest(at) {
+    const { dest } = this;
+    this.chip.style.display = dest ? '' : 'none';
+    this.pin.style.display = 'none';
+    if (!dest) return;
+    const { m, deg } = toward(at, dest);
+    const text = m < 40 ? '到着' : distanceText(m);
+    if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
+    if (this.chip.children[2].textContent !== dest.name) this.chip.children[2].textContent = dest.name;
+    this.chip.firstChild.firstChild.setAttribute('transform', `rotate(${deg - this.bearing})`);
+    const p = this.map.project([dest.lon, dest.lat]);
+    if (m > 50000 || p.x < 0 || p.y < 0 || p.x > this.box.clientWidth || p.y > this.box.clientHeight + 30) return;
+    this.pin.style.display = '';
+    this.pin.style.left = `${p.x}px`;
+    this.pin.style.top = `${p.y}px`;
   }
 
   say(text) { if (this.text.textContent !== text) this.text.textContent = text; }
@@ -74,6 +120,7 @@ export class LiveMap {
     const dt = Math.min(1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
     this.here.style.display = at && this.map ? '' : 'none';
+    if (!at || !this.map) this.chip.style.display = this.pin.style.display = 'none';
     if (!at) { this.say(note || 'GPS待ち…'); return; }
     if (!this.map) {
       this.say(this.problem ? '地図を読み込めません' : '地図を準備中…');
@@ -91,6 +138,7 @@ export class LiveMap {
       this.key = key;
       this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, padding: { top, bottom: 0, left: 0, right: 0 } });
     }
+    this.#drawDest(at);
     this.here.style.top = `calc(50% + ${top / 2}px)`;
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);

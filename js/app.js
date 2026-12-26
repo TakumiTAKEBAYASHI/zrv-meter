@@ -12,6 +12,7 @@ import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { capture } from './capture.js';
+import { Destination } from './destination.js';
 import { Follower } from './follow.js';
 import { LiveMap } from './live-map.js';
 
@@ -117,6 +118,8 @@ function draw() {
   const speed = isDemo ? null : poller?.values.get(0x0d);
   if (speed && speed.at !== speedAt) { speedAt = speed.at; sensor.speed(speed.at, speed.value); }
   locate();
+  $('dest').disabled = dest.locked();
+  dest.check();
   record(now);
   if (!$('diag').hidden) $('g-info').textContent = sensor.info();
   if (poller?.running && !busy) {
@@ -442,7 +445,17 @@ function locate() {
 
 // ---- 地図（横画面の中央下） ----
 const follower = new Follower();
-const liveMap = new LiveMap($('live-map'));
+const liveMap = new LiveMap($('live-map'), (place) => {
+  if (!dest.open(place)) $('message').textContent = '目的地は、停車中だけ設定できます。';
+});
+let hereNow = null;
+const dest = new Destination($('dest-panel'), {
+  here: () => hereNow,
+  locked: () => !isDemo && poller?.get(0x0d) > 0, // 走行中は操作させない
+  changed: (place) => { liveMap.dest = place; },
+});
+liveMap.dest = dest.at;
+$('dest').onclick = () => { dest.open(); };
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
 const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
@@ -458,7 +471,7 @@ function drawMap() {
     follower.turn(demoGps ? demoGps.turn(now - transport.start) : sensor.takeTurn('map'), now);
   }
   const kmh = poller.get(0x0d, now);
-  const at = follower.step(kmh, now);
+  const at = hereNow = follower.step(kmh, now);
   if (show) liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now);
 }
 

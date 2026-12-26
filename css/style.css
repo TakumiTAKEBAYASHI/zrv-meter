@@ -183,6 +183,16 @@ body.menu footer.quiet { display: flex; }
 #cluster.map-on .wide-hint, #cluster.map-on .map-hint { visibility: hidden; }
 #live-map.wide { border-radius: 0; cursor: default; }
 #live-map.wide.on { transition: none; }
+.live-map-pin { position: absolute; width: 26px; height: 34px; margin: -32px 0 0 -13px; }
+.live-map-pin path { fill: #ff4b3e; stroke: #fff; stroke-width: 1.5; }
+.live-map-pin circle { fill: #fff; }
+.live-map-dest { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 5px; max-width: 60%; margin: 0; padding: 2px 8px; border-radius: 8px; font-size: 13px; color: var(--ink); background: rgba(12, 15, 20, .8); }
+.live-map-dest svg { flex: none; width: 14px; height: 14px; }
+.live-map-dest path { fill: #ff6a5e; }
+.live-map-dest span { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wide .live-map-dest { top: 14px; right: max(10px, env(safe-area-inset-right)); max-width: 42%; font-size: 17px; }
+.wide .live-map-dest svg { width: 20px; height: 20px; }
+.wide .live-map-dest span { display: block; font-size: 14px; }
 .wide .live-map-here { width: 44px; height: 44px; margin: -22px; }
 .wide .live-map-credit { right: max(8px, env(safe-area-inset-right)); bottom: env(safe-area-inset-bottom); font-size: 9px; line-height: 14px; }
 .wide .live-map-north { left: max(8px, env(safe-area-inset-left)); top: 12px; width: 52px; height: 52px; }
@@ -203,6 +213,17 @@ body.menu footer.quiet { display: flex; }
 .live-map-north[aria-pressed="true"] circle { stroke: #c4cad2; stroke-width: 1.5; }
 #credit { font-size: 13px; color: var(--ink2); }
 #credit a { color: inherit; }
+
+/* 目的地 */
+#dest-panel { position: fixed; z-index: 2; inset: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--bg); }
+#dest-panel .row { flex-wrap: nowrap; margin: 0 0 8px; }
+#dest-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--track); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 17px; }
+#dest-panel ul { margin: 8px 0; padding: 0; list-style: none; }
+#dest-panel li button { width: 100%; margin-bottom: 6px; padding: 8px 14px; text-align: left; }
+#dest-panel li strong, #dest-panel li span { display: block; }
+#dest-panel li span { font-size: 13px; color: var(--ink2); }
+.dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
+.dest-note a { color: inherit; }
 
 /* 走行の記録 */
 #rec { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 50px); color: var(--ink2); font-size: 12px; pointer-events: none; }
