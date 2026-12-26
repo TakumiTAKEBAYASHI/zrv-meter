@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { METRICS, enginePowerMethod, toDisplay } from './metrics.js';
-import { PIDS, formatPid, hex2 } from './pids.js';
+import { PIDS, formatPid, hex2, RANGE_NAMES } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
 import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
@@ -54,7 +54,15 @@ function build() {
     const unit = el('span', 'unit');
     if (w.type === 'hero') {
       value.setAttribute('aria-label', METRICS[id].label);
-      box.append(value, el('br'), unit);
+      const range = el('span', 'range');
+      const names = RANGE_NAMES.map((n) => el('span', '', n));
+      range.append(...names);
+      range.hidden = true;
+      box.append(value, el('br'), unit, range);
+      updates.push({ id: 'shiftRange', draw: (_, raw) => {
+        range.hidden = raw == null;
+        names.forEach((n, i) => n.classList.toggle('now', i === raw));
+      } });
       updates.push({ id, draw: (d) => { value.textContent = d.text; unit.textContent = d.unit; } });
     } else {
       const label = el('span', 'label', METRICS[id].label);
@@ -157,6 +165,7 @@ async function startSession(t) {
   await next.init();
   const pids = [...new Set(updates.flatMap((u) => METRICS[u.id].pids(next.supported)))];
   await next.optimize(pids);
+  await next.findRange();
   check();
   obd = next;
   poller = new Poller(obd, pids);
@@ -265,7 +274,7 @@ async function scan() {
   $('pids').replaceChildren();
   $('pids').closest('table').hidden = false;
   scanResult = [];
-  for (const pid of [...current.supported].sort((a, b) => a - b)) {
+  for (const pid of [...current.supported].filter((p) => p <= 0xff).sort((a, b) => a - b)) {
     if (!wanted || obd !== current) return;
     const raw = await current.readRaw(pid).catch(() => null);
     const def = PIDS[pid];

@@ -1,10 +1,13 @@
 // 表示に必要な項目だけを繰り返し読む。変化の速い項目は毎回、遅い項目は順番に
-import { PIDS } from './pids.js';
+import { PIDS, RANGE } from './pids.js';
 
 const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49]);
 const FAST_TTL = 3000;
 const SLOW_TTL = 20000;
-export const ttl = (pid) => (FAST.has(pid) ? FAST_TTL : SLOW_TTL);
+const RANGE_TTL = 6000;
+export const ttl = (pid) => (pid === RANGE ? RANGE_TTL : FAST.has(pid) ? FAST_TTL : SLOW_TTL);
+// シフトレンジは問い合わせ先の切り替えに時間がかかるので、間隔をあけて読む。操作の多い低速では短く
+const RANGE_MS = 1000, RANGE_MOVING_MS = 2500, RANGE_SLOW_KMH = 10;
 // 燃料はタンクの中で揺れて値が上下するので、直近の中央値を表示に使う（記録には元の値を残す）
 export const STEADY_MS = new Map([[0x2f, 120000]]);
 export function median(numbers) {
@@ -22,6 +25,8 @@ export class Poller {
     this.slow = usable.filter((p) => !FAST.has(p));
     this.values = new Map();
     this.history = new Map(); // STEADY_MS の項目だけ。PID → [時刻, 値] の列
+    this.range = obd.supported.has(RANGE) && pids.includes(RANGE);
+    this.rangeAt = -Infinity;
     this.groups = obd.routes.map((r) => ({
       fast: this.fast.filter((p) => r.pids.includes(p)),
       slow: this.slow.filter((p) => r.pids.includes(p)),
@@ -59,8 +64,17 @@ export class Poller {
     const at = Date.now();
     for (const [pid, bytes] of got) this.#store(pid, PIDS[pid].decode(bytes), at);
     this.misses = got.size ? 0 : this.misses + 1;
-    const hz = 1000 / Math.max(1, at - began);
+    if (got.size) await this.#readRange(at);
+    const hz = 1000 / Math.max(1, Date.now() - began);
     this.rate = this.rate ? this.rate * 0.8 + hz * 0.2 : hz;
+  }
+
+  async #readRange(now) {
+    const moving = (this.get(0x0d, now) ?? 0) > RANGE_SLOW_KMH;
+    if (!this.range || now - this.rangeAt < (moving ? RANGE_MOVING_MS : RANGE_MS)) return;
+    this.rangeAt = now;
+    const value = await this.obd.readRange();
+    if (value != null) this.#store(RANGE, value, Date.now());
   }
 
   // 通信が途切れたら例外を投げて終わる

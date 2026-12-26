@@ -46,3 +46,10 @@ export function formatPid(pid, value) {
   if (pid === 0x9a) return `${value.volts?.toFixed(1) ?? '--'} V / ${value.amps?.toFixed(1) ?? '--'} A`;
   return `${Math.round(value * 10) / 10} ${PIDS[pid].unit}`;
 }
+
+// シフトレンジ。標準の項目にはないので、ブレーキのコンピューター（28）の独自の項目 4004 から読む。
+// 実車（2023年式ZR-V e:HEV）で P=0、R=1、N=2、D=3 を確認した。B は未確認。
+// PID と重ならない番号を付けて、ほかの項目と同じように扱う
+export const RANGE = 0x284004;
+export const RANGE_AT = { ecu: '28', did: '4004', byte: 46 };
+export const RANGE_NAMES = ['P', 'R', 'N', 'D'];

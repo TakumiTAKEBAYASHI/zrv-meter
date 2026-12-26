@@ -1,11 +1,11 @@
 // ELM327との会話と、CAN応答の組み立て
-import { PIDS, hex2 } from './pids.js';
+import { PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
 import { ALLOWED_DIDS } from './shift-probe.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
-// ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジを調べる候補に限る。
+// ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジとそれを調べる候補に限る。
 // ATで始まるものはユニット自身の設定で、車には送られない
 const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DBEFF1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 
@@ -249,6 +249,20 @@ export class Obd {
     const msgs = (await this.#ask(`22${did}`)).filter((m) => group || m.ecu === `18DAF1${ecu}`);
     const hit = msgs.find(({ bytes: b }) => b[0] === 0x62 && hex2(b[1]) + hex2(b[2]) === did);
     return hit ? hit.bytes.slice(3) : msgs.length || group ? null : undefined;
+  }
+
+  // シフトレンジの番号。読めなければ null
+  async readRange() {
+    return (await this.readDid(RANGE_AT.ecu, RANGE_AT.did))?.[RANGE_AT.byte] ?? null;
+  }
+
+  // シフトレンジを読める車なら、対応項目に加える
+  async findRange() {
+    for (let i = 0; i < 2; i++) {
+      if (await this.readRange().catch(() => null) == null) continue;
+      this.supported.add(RANGE);
+      return;
+    }
   }
 
   // 診断用: 生の応答をそのまま返す

@@ -42,11 +42,11 @@ test('レンジを切り替えると、レンジを表す場所だけが見つ�
   const probe = new ShiftProbe((e, d) => obd.readDid(e, d), parked);
   for (const r of RANGES) { t.range = r; await probe.read(r); }
   const [best, ...rest] = probe.changes();
-  assert.deepEqual([best.ecu, best.did, best.at, best.kinds], ['10', '23E4', 2, 5]);
-  assert.deepEqual(best.values.map((v) => v.value), [1, 2, 4, 8, 16, 1]);
+  assert.deepEqual([best.ecu, best.did, best.at, best.kinds], ['28', '4004', 46, 5]);
+  assert.deepEqual(best.values.map((v) => v.value), [0, 1, 2, 3, 4, 0]);
   assert.ok(probe.found.some((f) => f.ecu === 'EF' && f.did === '2001'));
   assert.ok(rest.every((c) => c.did === '7021' && c.at === 1)); // 揺れる値は出ない
-  assert.match(probe.report(), /10-23E4 \[2\] P=01 R=02 N=04 D=08 B=10 P2=01/);
+  assert.match(probe.report(), /28-4004 \[46\] P=00 R=01 N=02 D=03 B=04 P2=00/);
   t.range = null;
   assert.equal((await obd.read([0x0c, 0x0d])).size, 2); // 調査後も通常の読み取りに戻れる
 });

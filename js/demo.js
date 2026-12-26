@@ -1,5 +1,5 @@
 // 車なしで試すための仮想ユニット。実機と同じ通信経路を通す
-import { PIDS, hex2 } from './pids.js';
+import { PIDS, RANGE_AT, hex2 } from './pids.js';
 
 const w16 = (n) => { const v = Math.round(n) & 0xffff; return [v >> 8, v & 255]; };
 const pct = (n) => [Math.round((n * 255) / 100)];
@@ -147,10 +147,14 @@ export class DemoTransport {
       return did === '2001' ? this.#frames('18DAF101', [0x62, 0x20, 0x01, 6, 0x83, 4, 0, 0, 0, 0, 0, 0, 0x37, 0xd2]).join('\r') : 'NO DATA';
     }
     const ecu = `18DAF1${this.header?.slice(2, 4)}`;
-    if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160')) return 'NO DATA';
-    const lit = { P: 1, R: 2, N: 4, D: 8, B: 16 }[this.range?.[0] ?? 'P'];
+    if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160' || ecu === '18DAF128')) return 'NO DATA';
+    const s = ((Date.now() - this.start) / 1000) % 40;
+    const at = this.range?.[0] ?? (s > 37 && s < 39 ? 'P' : 'D');
+    const abs = Array(53).fill(0); // 実車と同じ場所にレンジを入れる
+    abs[RANGE_AT.byte] = 'PRNDB'.indexOf(at);
+    abs[8] = Math.floor(Math.random() * 256);
     const id = [parseInt(did.slice(0, 2), 16), parseInt(did.slice(2), 16)];
-    const body = { '18DAF110 23E4': [0, 0xc0, lit, 0, 0, Math.floor(Math.random() * 256)], '18DAF160 7021': [0x10, lit === 1 ? 0 : 0x80] }[`${ecu} ${did}`];
+    const body = { '18DAF128 4004': abs, '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
     return this.#frames(ecu, body ? [0x62, ...id, ...body] : [0x7f, 0x22, 0x31]).join('\r');
   }
 

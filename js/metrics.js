@@ -1,5 +1,6 @@
 // 画面に出せる項目。v(pid) は新しい値、なければ null を返す。
 import { config } from './config.js';
+import { RANGE } from './pids.js';
 
 const LHV_KJ_PER_G = 43.5; // ガソリンの発熱量
 const FUEL_G_PER_L = 745;
@@ -58,6 +59,7 @@ export const METRICS = {
       return e == null || b == null ? null : e + b;
     },
   },
+  shiftRange: single(RANGE, 'シフトレンジ', ''), // 0〜3 = P R N D（pids.js の RANGE_NAMES）
   soc: single(0x5b, 'HVバッテリー', '%'),
   coolant: single(0x05, '水温', '°C'),
   hvVoltage: { label: 'HV電圧', unit: 'V', digits: 0, pids: () => [0x9a], value: (v) => v(0x9a)?.volts ?? null },

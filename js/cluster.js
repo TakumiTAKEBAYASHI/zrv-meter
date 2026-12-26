@@ -1,6 +1,7 @@
 // 横画面用のメーター（SVG）。座標は 1000×480 の仮想画面
 import { config } from './config.js';
 import { METRICS } from './metrics.js';
+import { RANGE_NAMES } from './pids.js';
 import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
 
@@ -95,6 +96,21 @@ export function buildCluster(svg, g, lampState, tireState) {
   add(speed, S('text', { x: 500, y: 306, class: 'unit mid' }, 'km/h'));
   let kmh = 0;
   on('speed', (d, raw) => { speed.textContent = d.text; kmh = raw ?? 0; });
+
+  // シフトレンジ。読めていないときは出さない
+  const range = S('g', { class: 'range', role: 'img' });
+  const mark = S('rect', { y: 183, width: 34, height: 38, rx: 6, class: 'range-now' });
+  const letters = RANGE_NAMES.map((n, i) => S('text', { x: 700 + i * 40, y: 213, class: 'mid' }, n));
+  range.append(mark, ...letters);
+  range.style.display = 'none';
+  add(range);
+  on('shiftRange', (_, raw) => {
+    range.style.display = raw == null ? 'none' : '';
+    range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
+    mark.style.display = RANGE_NAMES[raw] ? '' : 'none';
+    if (RANGE_NAMES[raw]) mark.setAttribute('x', 683 + raw * 40);
+    letters.forEach((n, i) => n.classList.toggle('now', i === raw));
+  });
 
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
