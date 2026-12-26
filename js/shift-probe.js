@@ -16,7 +16,7 @@ export const TARGETS = [
   { ecu: '53', dids: list('8000 8001 8003 8005 8010') },
 ];
 export const ALLOWED_DIDS = new Set(TARGETS.flatMap((t) => t.dids));
-export const RANGES = ['P', 'R', 'N', 'D', 'B', 'P（もう一度）'];
+export const RANGES = ['P', 'R', 'N', 'D', 'P（もう一度）'];
 const REPEAT = 3; // 同じレンジで値が揺れる場所を除くため、続けて読む
 
 export class ShiftProbe {

@@ -42,11 +42,11 @@ test('レンジを切り替えると、レンジを表す場所だけが見つ�
   const probe = new ShiftProbe((e, d) => obd.readDid(e, d), parked);
   for (const r of RANGES) { t.range = r; await probe.read(r); }
   const [best, ...rest] = probe.changes();
-  assert.deepEqual([best.ecu, best.did, best.at, best.kinds], ['28', '4004', 46, 5]);
-  assert.deepEqual(best.values.map((v) => v.value), [0, 1, 2, 3, 4, 0]);
+  assert.deepEqual([best.ecu, best.did, best.at, best.kinds], ['28', '4004', 46, 4]);
+  assert.deepEqual(best.values.map((v) => v.value), [0, 1, 2, 3, 0]);
   assert.ok(probe.found.some((f) => f.ecu === 'EF' && f.did === '2001'));
   assert.ok(rest.every((c) => c.did === '7021' && c.at === 1)); // 揺れる値は出ない
-  assert.match(probe.report(), /28-4004 \[46\] P=00 R=01 N=02 D=03 B=04 P2=00/);
+  assert.match(probe.report(), /28-4004 \[46\] P=00 R=01 N=02 D=03 P2=00/);
   t.range = null;
   assert.equal((await obd.read([0x0c, 0x0d])).size, 2); // 調査後も通常の読み取りに戻れる
 });
@@ -85,12 +85,12 @@ test('実車（2023年式ZR-V）の応答例: DBEF 宛ての返事は 01 から�
 
 test('揺れるビットと同じバイトにあるレンジも見つかる', async () => {
   let range, n = 0;
-  const probe = new ShiftProbe(async (ecu, did) => (ecu === '10' && did === '2612' ? [(RANGES.indexOf(range) % 5) << 4 | (n++ & 3)] : undefined), parked);
+  const probe = new ShiftProbe(async (ecu, did) => (ecu === '10' && did === '2612' ? [(RANGES.indexOf(range) % 4) << 4 | (n++ & 3)] : undefined), parked);
   for (range of RANGES) await probe.read(range);
   const [c] = probe.changes();
   assert.equal(c.mask, 0xfc);
-  assert.equal(c.kinds, 5);
-  assert.match(probe.report(), /10-2612 \[0\]&FC P=00 R=10 N=20 D=30 B=40 P2=00/);
+  assert.equal(c.kinds, 4);
+  assert.match(probe.report(), /10-2612 \[0\]&FC P=00 R=10 N=20 D=30 P2=00/);
 });
 
 test('途中で1回返事が抜けても、残りの項目を調べる', async () => {

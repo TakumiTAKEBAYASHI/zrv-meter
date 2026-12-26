@@ -48,7 +48,7 @@ export function formatPid(pid, value) {
 }
 
 // シフトレンジ。標準の項目にはないので、ブレーキのコンピューター（28）の独自の項目 4004 から読む。
-// 実車（2023年式ZR-V e:HEV）で P=0、R=1、N=2、D=3 を確認した。B は未確認。
+// 実車（2023年式ZR-V e:HEV）で P=0、R=1、N=2、D=3 を確認した（この車に B はない）。
 // PID と重ならない番号を付けて、ほかの項目と同じように扱う
 export const RANGE = 0x284004;
 export const RANGE_AT = { ecu: '28', did: '4004', byte: 46 };

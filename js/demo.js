@@ -151,7 +151,7 @@ export class DemoTransport {
     const s = ((Date.now() - this.start) / 1000) % 40;
     const at = this.range?.[0] ?? (s > 37 && s < 39 ? 'P' : 'D');
     const abs = Array(53).fill(0); // 実車と同じ場所にレンジを入れる
-    abs[RANGE_AT.byte] = 'PRNDB'.indexOf(at);
+    abs[RANGE_AT.byte] = 'PRND'.indexOf(at);
     abs[8] = Math.floor(Math.random() * 256);
     const id = [parseInt(did.slice(0, 2), 16), parseInt(did.slice(2), 16)];
     const body = { '18DAF128 4004': abs, '18DAF160 7021': [0x10, at === 'P' ? 0 : 0x80] }[`${ecu} ${did}`];
