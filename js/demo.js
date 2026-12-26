@@ -123,6 +123,7 @@ export class DemoTransport {
     if (cmd.startsWith('ATSP')) { this.proto = cmd[4]; return 'OK'; }
     if (cmd.startsWith('ATSH')) { this.header = cmd.slice(4); return 'OK'; }
     if (cmd.startsWith('AT')) return 'OK';
+    if (cmd.startsWith('22')) return this.#did(cmd.slice(2));
     if (this.proto !== '0' && this.proto !== (this.bits === 29 ? '7' : '6')) return 'NO DATA';
     const pids = cmd.slice(2).match(/../g).map((h) => parseInt(h, 16));
     if (pids.length > 1 && !this.batch) return '?';
@@ -140,6 +141,16 @@ export class DemoTransport {
     return text || 'NO DATA';
   }
 
+  // シフトレンジを調べる機能の練習用。this.range のレンジに入っていることにする
+  #did(did) {
+    const ecu = `18DAF1${this.header?.slice(2, 4)}`;
+    if (this.bits !== 29 || !(this.ecus[ecu] || ecu === '18DAF160')) return 'NO DATA';
+    const lit = { P: 1, R: 2, N: 4, D: 8, B: 16 }[this.range?.[0] ?? 'P'];
+    const id = [parseInt(did.slice(0, 2), 16), parseInt(did.slice(2), 16)];
+    const body = { '18DAF110 23E4': [0, 0xc0, lit, 0, 0, Math.floor(Math.random() * 256)], '18DAF160 7021': [0x10, lit === 1 ? 0 : 0x80] }[`${ecu} ${did}`];
+    return this.#frames(ecu, body ? [0x62, ...id, ...body] : [0x7f, 0x22, 0x31]).join('\r');
+  }
+
   #data(pid, list) {
     if (pid % 0x20 === 0) {
       const b = [0, 0, 0, 0];
@@ -149,7 +160,7 @@ export class DemoTransport {
       return b.some(Boolean) ? [pid, ...b] : [];
     }
     if (!list.includes(pid)) return [];
-    const c = this.car((Date.now() - this.start) / 1000);
+    const c = this.car(this.range ? 38 : (Date.now() - this.start) / 1000); // レンジを調べる間は停車
     const maf = c.maf ?? (((c.torque / 100) * 182 * c.rpm) / 9549 / (43.5 * 0.36)) * 14.7;
     const volts = 252 - c.kw * 0.2;
     const d = {

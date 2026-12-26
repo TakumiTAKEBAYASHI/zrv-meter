@@ -1,11 +1,15 @@
 // ELM327との会話と、CAN応答の組み立て
 import { PIDS, hex2 } from './pids.js';
+import { ALLOWED_DIDS } from './shift-probe.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取りのみ）。
+// 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
+// ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジを調べる候補に限る。
 // ATで始まるものはユニット自身の設定で、車には送られない
 const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
+
+const allowed = (cmd) => ALLOWED.test(cmd) || (/^22[0-9A-F]{4}$/.test(cmd) && ALLOWED_DIDS.has(cmd.slice(2)));
 
 export class ElmSession {
   constructor(transport, log = () => {}) {
@@ -31,7 +35,7 @@ export class ElmSession {
 
   // 同時に1つだけ送る
   command(cmd, timeout = 3000) {
-    if (!ALLOWED.test(cmd)) return Promise.reject(new Error(`許可されていないコマンド: ${cmd}`));
+    if (!allowed(cmd)) return Promise.reject(new Error(`許可されていないコマンド: ${cmd}`));
     const run = this.tail.then(() => this.#exchange(cmd, timeout));
     this.tail = run.catch(() => {});
     return run;
@@ -236,6 +240,14 @@ export class Obd {
       }
     }
     return out;
+  }
+
+  // ホンダ独自の項目を1つ読む。→ バイト列 / null（この項目はない）/ undefined（返事がない）
+  async readDid(ecu, did) {
+    await this.#to(`DA${ecu}F1`);
+    const msgs = (await this.#ask(`22${did}`)).filter((m) => m.ecu === `18DAF1${ecu}`);
+    const hit = msgs.find(({ bytes: b }) => b[0] === 0x62 && hex2(b[1]) + hex2(b[2]) === did);
+    return hit ? hit.bytes.slice(3) : msgs.length ? null : undefined;
   }
 
   // 診断用: 生の応答をそのまま返す

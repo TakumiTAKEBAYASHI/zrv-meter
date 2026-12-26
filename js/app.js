@@ -9,6 +9,8 @@ import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
+import { RANGES, ShiftProbe } from './shift-probe.js';
+import { capture } from './capture.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -126,6 +128,7 @@ function buttons() {
   $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
   $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
+  $('probe').disabled = !poller || busy;
 }
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
@@ -288,8 +291,88 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
-  $('info').textContent, sensor.info(), ...scanResult, '', logText(),
+  $('info').textContent, sensor.info(), ...scanResult, probeReport, '', logText(),
 ].join('\n');
+
+// ---- シフトレンジの読み取り方を調べる ----
+let probeReport = '';
+let probing = null; // { probe, step, of, reading }
+function probeAsk() {
+  const range = RANGES[probing.step];
+  $('probe-text').textContent = `${probing.step + 1}/${RANGES.length}　ブレーキを踏んだまま、${range.startsWith('P（') ? 'もう一度 P' : range} に入れて「読む」を押してください。`;
+  $('probe-read').disabled = $('probe-skip').disabled = false;
+  $('probe-skip').hidden = range[0] === 'P';
+}
+async function startProbe() {
+  const current = obd;
+  busy = true;
+  buttons();
+  status('busy', 'シフトレンジを調べています');
+  poller.stop();
+  await loop;
+  if (!wanted || obd !== current) return;
+  const stopped = async () => {
+    if (!wanted || obd !== current) throw new Error('接続が切れました');
+    const speed = (await current.read([0x0d])).get(0x0d);
+    return speed?.[0] === 0;
+  };
+  probing = { probe: new ShiftProbe((ecu, did) => current.readDid(ecu, did), stopped), step: 0, of: current };
+  $('probe-panel').hidden = false;
+  $('probe-result').hidden = $('probe-shot').hidden = true;
+  $('probe-read').hidden = false;
+  $('probe-close').textContent = '中止';
+  probeAsk();
+}
+async function probeStep() {
+  const p = probing;
+  const range = RANGES[p.step];
+  $('probe-read').disabled = $('probe-skip').disabled = true;
+  if (isDemo) transport.range = range;
+  try {
+    await p.probe.read(range, (text) => { if (probing === p) $('probe-text').textContent = `${range}　${text}`; });
+  } catch (e) {
+    if (probing === p) endProbe(e.message);
+    return;
+  }
+  if (probing === p) probeNext();
+}
+function probeNext() {
+  if (++probing.step < RANGES.length) probeAsk();
+  else endProbe('調べ終わりました。P に入っていることを確認してください。');
+}
+function endProbe(text) {
+  const p = probing;
+  probing = null;
+  if (p.probe.samples.length) {
+    probeReport = `\n--- シフトレンジ調査 ---\n${p.probe.report(true)}`;
+    $('probe-result').textContent = p.probe.report();
+  }
+  $('probe-text').textContent = text;
+  $('probe-result').hidden = $('probe-shot').hidden = !p.probe.samples.length;
+  $('probe-read').hidden = $('probe-skip').hidden = true;
+  $('probe-close').textContent = '閉じる';
+  if (isDemo && transport) transport.range = null;
+  if (!wanted || obd !== p.of) return;
+  busy = false;
+  poll();
+  buttons();
+}
+
+// ---- 画面の撮影 ----
+let shotFile = null;
+async function shoot(target) {
+  const main = target ?? [...document.querySelectorAll('main')].find((m) => m.getClientRects().length);
+  try {
+    const { blob, src } = await capture(main, `ZR-V Meter  ${new Date().toLocaleString('ja-JP')}${isDemo ? '（デモ）' : ''}`);
+    shotFile = new File([blob], `zrv-meter_${stamp()}.png`, { type: 'image/png' });
+    $('shot-image').src = src;
+    $('shot-text').textContent = '画像を長押しすると、写真に保存できます。';
+    $('shot-link').hidden = true;
+    $('shot-panel').hidden = false;
+  } catch (e) {
+    $('message').textContent = `撮影できませんでした（${e?.message ?? e}）`;
+  }
+}
 
 function save() {
   shareFile(new File(['\uFEFF', resultText()], `zrv-meter_${stamp()}.txt`, { type: 'text/plain' }),
@@ -385,6 +468,17 @@ $('tab-diag').onclick = () => show(true);
 $('scan').onclick = scan;
 $('copy').onclick = copy;
 $('save').onclick = save;
+$('probe').onclick = startProbe;
+$('probe-read').onclick = probeStep;
+$('probe-skip').onclick = probeNext;
+$('probe-shot').onclick = () => shoot($('probe-panel'));
+$('probe-close').onclick = () => { if (probing) endProbe('中止しました。'); else $('probe-panel').hidden = true; };
+$('shot').onclick = () => shoot();
+$('shot-share').onclick = () => {
+  $('shot-link').hidden = false;
+  shareFile(shotFile, { panel: $('shot-panel'), text: $('shot-text'), link: $('shot-link') }, '画像を長押しするか、「別の方法で保存」を使ってください。');
+};
+$('shot-close').onclick = () => { $('shot-panel').hidden = true; };
 $('save-close').onclick = () => { $('save-panel').hidden = true; };
 $('demo').onclick = () => connect(new DemoTransport(), true);
 $('connect').onclick = () => {
@@ -397,9 +491,9 @@ $('connect').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) keepAwake(); });
 
-// 横画面の走行中はボタン類を隠し、タップで数秒だけ出す
+// 走行中はボタン類を隠し、タップで数秒だけ出す
 let menuTimer;
-$('cluster').onclick = () => {
+$('cluster').onclick = $('meter').onclick = () => {
   clearTimeout(menuTimer);
   const open = document.body.classList.toggle('menu');
   if (open) menuTimer = setTimeout(() => document.body.classList.remove('menu'), 5000);
