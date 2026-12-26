@@ -9,7 +9,7 @@ export const ttl = (pid) => (pid === RANGE ? RANGE_TTL : FAST.has(pid) ? FAST_TT
 // シフトレンジは問い合わせ先の切り替えに時間がかかるので、間隔をあけて読む。操作の多い低速では短く
 const RANGE_MS = 1000, RANGE_MOVING_MS = 2500, RANGE_SLOW_KMH = 10;
 // 燃料はタンクの中で揺れて値が上下するので、直近の中央値を表示に使う（記録には元の値を残す）
-export const STEADY_MS = new Map([[0x2f, 120000]]);
+export const STEADY_MS = new Map([[0x2f, 300000]]);
 export function median(numbers) {
   const s = [...numbers].sort((a, b) => a - b);
   const m = s.length >> 1;

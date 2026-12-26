@@ -25,17 +25,17 @@ async function drive(t, raw, seconds) {
 const spread = (a) => Math.max(...a) - Math.min(...a);
 
 test('燃料の揺れは表示に出ない。元の値はそのまま残る', async (t) => {
-  const { shown, actual } = await drive(t, slosh, 400);
-  assert.ok(spread(actual.slice(120)) > 15);
-  assert.ok(spread(shown.slice(120)) < 2.5, `${spread(shown.slice(120))}`);
-  assert.ok(shown.slice(120).every((v) => Math.abs(v - 60) < 2));
+  const { shown, actual } = await drive(t, slosh, 700);
+  assert.ok(spread(actual.slice(300)) > 15);
+  assert.ok(spread(shown.slice(300)) < 2.5, `${spread(shown.slice(300))}`);
+  assert.ok(shown.slice(300).every((v) => Math.abs(v - 60) < 2));
 });
 
-test('接続直後から値が出て、給油すれば2分以内に追いつく', async (t) => {
-  const { shown } = await drive(t, (s) => (s < 200 ? 51 : 255), 330);
+test('接続直後から値が出て、給油すれば約2分半で追いつく', async (t) => {
+  const { shown } = await drive(t, (s) => (s < 400 ? 51 : 255), 600);
   assert.equal(shown[0], 20);
-  assert.equal(shown[199], 20);
-  assert.equal(shown[320], 100);
+  assert.equal(shown[399], 20);
+  assert.equal(shown[560], 100);
 });
 
 test('受信が途切れたら、古い燃料の値は出さない', async (t) => {
@@ -44,9 +44,9 @@ test('受信が途切れたら、古い燃料の値は出さない', async (t) =
 });
 
 test('記録の再生でも、燃料の揺れをならす', () => {
-  const rows = Array.from({ length: 400 }, (_, s) => [s * 1000, FUEL, (slosh(s) * 100) / 255]);
+  const rows = Array.from({ length: 700 }, (_, s) => [s * 1000, FUEL, (slosh(s) * 100) / 255]);
   const play = new Playback({ start: 0, supported: [FUEL], rows });
-  const shown = Array.from({ length: 280 }, (_, i) => play.value(FUEL, (120 + i) * 1000 - 1));
+  const shown = Array.from({ length: 400 }, (_, i) => play.value(FUEL, (300 + i) * 1000 - 1));
   assert.ok(spread(shown) < 2.5, `${spread(shown)}`);
-  assert.equal(play.value(FUEL, 399000 + 21000), null);
+  assert.equal(play.value(FUEL, 699000 + 21000), null);
 });
