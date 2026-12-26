@@ -227,6 +227,9 @@ body.menu footer.quiet { display: flex; }
 #dest-panel label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 #dest-panel label input { width: 22px; height: 22px; }
 #route-state { font-size: 14px; }
+#route-key { flex: 1; min-width: 0; resize: none; padding: 10px 12px; border: 0; border-radius: 10px; background: #1a1e26; color: inherit; font: 16px/1.5 ui-monospace, Menlo, monospace; word-break: break-all; }
+#route-key.masked { -webkit-text-security: disc; }
+#route-count { margin-left: 12px; font-size: 14px; }
 .dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
 .dest-note a { color: inherit; }
 

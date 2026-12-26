@@ -473,15 +473,21 @@ const showKey = (text) => { $('route-state').textContent = text ?? (guide.key ? 
 $('route-tolls').checked = guide.avoidTolls;
 $('route-tolls').onchange = (e) => guide.setAvoidTolls(e.target.checked);
 $('route-forget').onclick = () => { guide.setKey(''); showKey('キーを消しました。'); };
+// 貼り付けできない端末では、手入力やカメラでの読み取りになる。確かめやすいよう文字と数を見せ、混ざった空白や改行は除く
+const typedKey = () => $('route-key').value.replace(/\s/g, '');
+const typing = () => { const n = typedKey().length; $('route-count').textContent = n ? `${n}文字` : ''; $('route-key').classList.toggle('masked', !$('route-show').checked); };
+$('route-key').oninput = $('route-show').onchange = typing;
 $('route-form').onsubmit = async (e) => {
   e.preventDefault();
-  const key = $('route-key').value.trim();
+  const key = typedKey();
   if (!key) return;
   showKey('確かめています…');
   try {
     // 自分の位置は送らず、東京駅から東京タワーまでで試す
     const r = await fetchRoute({ lat: 35.6812, lon: 139.7671 }, { lat: 35.6586, lon: 139.7454 }, key);
     $('route-key').value = '';
+    $('route-show').checked = false;
+    typing();
     guide.setKey(key);
     showKey(`使えます（試し: 東京駅→東京タワー ${(r.meters / 1000).toFixed(1)}km）。保存しました。`);
   } catch (error) { showKey(`保存していません。${error.message}`); }

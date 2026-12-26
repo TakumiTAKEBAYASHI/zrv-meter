@@ -78,9 +78,11 @@
   <details>
     <summary>ルートの設定</summary>
     <form id="route-form" class="row">
-      <input id="route-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="openrouteservice のキー" aria-label="openrouteservice のキー">
+      <textarea id="route-key" class="masked" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="openrouteservice のキー" aria-label="openrouteservice のキー"></textarea>
       <button>確かめて保存</button>
     </form>
+    <label><input id="route-show" type="checkbox"> 入力中の文字を表示</label>
+    <span id="route-count"></span>
     <p id="route-state" role="status"></p>
     <label><input id="route-tolls" type="checkbox"> 有料道路を避ける</label>
     <button type="button" id="route-forget" hidden>キーを消す</button>
