@@ -28,9 +28,20 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 #status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--neutral); }
 #status[data-state="live"]::before { background: var(--regen); }
 #status[data-state="error"]::before { background: var(--engine); }
-nav { display: flex; }
-nav button { padding: 0 12px; background: none; color: var(--ink2); font-size: 14px; }
-nav button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--ink); border-radius: 0; }
+#menu-button { flex: none; width: 48px; min-height: 48px; margin-right: -10px; padding: 10px; background: none; }
+#menu-button svg { display: block; width: 28px; height: 28px; }
+#menu-button path { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
+#menu-back { position: fixed; z-index: 2; inset: 0; background: rgba(0, 0, 0, .5); }
+#menu {
+  position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + 56px); right: max(16px, env(safe-area-inset-right));
+  display: grid; gap: 8px; width: 260px; max-height: calc(100vh - 68px); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 64px);
+  overflow-y: auto; padding: 10px; border-radius: 14px; background: var(--panel); box-shadow: 0 8px 30px rgba(0, 0, 0, .6);
+}
+#menu button, #menu a { display: flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 10px; background: var(--track); color: var(--ink); text-decoration: none; white-space: nowrap; }
+#menu .primary { background: var(--ink); color: var(--bg); }
+#menu .tabs { display: flex; gap: 8px; }
+#menu .tabs button { flex: 1; justify-content: center; padding: 0 8px; background: none; color: var(--ink2); }
+#menu .tabs button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--ink2); }
 
 #meter { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; padding: 4px 0 12px; }
 .hero { position: relative; text-align: center; }
@@ -70,19 +81,14 @@ th { white-space: nowrap; color: var(--ink2); font-weight: 400; text-align: left
 th, td { padding: 6px 6px 6px 0; border-bottom: 1px solid var(--track); overflow-wrap: anywhere; }
 textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-radius: 8px; background: var(--panel); color: var(--ink); font: 12px/1.5 ui-monospace, Consolas, monospace; }
 
-footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; }
-footer button { flex: 1 1 40%; white-space: nowrap; }
-#message { flex-basis: 100%; font-size: 14px; }
+#menu ~ #message { position: fixed; z-index: 1; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 12px); padding: 12px 16px; border-radius: 10px; background: var(--track); font-size: 15px; cursor: pointer; }
 #message:empty { display: none; }
 
 @media (max-height: 600px) {
-  body:not([data-state="live"]) .hero .value { font-size: 72px; } /* 開始画面はボタンが多い */
   .line .value { font-size: 34px; }
   #meter { gap: 6px; }
 }
 #cluster { display: none; }
-footer.quiet { display: none; }
-body.menu footer.quiet { display: flex; }
 
 /* ---- 横画面 ---- */
 @media (min-aspect-ratio: 4/3) {
@@ -91,15 +97,15 @@ body.menu footer.quiet { display: flex; }
   #cluster { flex: 1; display: block; position: relative; min-height: 0; }
   #cluster-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   body:has(#cluster:not([hidden])) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
-  footer { padding: 4px 0 8px; }
-  footer button, footer a.button { flex-basis: 20%; }
+  #menu { grid-template-columns: 1fr 1fr; width: 420px; }
+  #menu .tabs { grid-column: 1 / -1; }
   header { padding: 0; }
   body[data-state="live"]:has(#cluster:not([hidden])) header {
     position: fixed; z-index: 1; top: 0; left: 0; right: 0; visibility: hidden; background: #191d24;
     padding: 4px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
   }
   body[data-state="live"].menu:has(#cluster:not([hidden])) header { visibility: visible; }
-  body.menu footer.quiet { display: flex; position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); bottom: env(safe-area-inset-bottom); }
+  body[data-state="live"] #menu-button { visibility: visible; }
 }
 #cluster-svg text { fill: var(--ink); }
 #cluster-svg .value { font-weight: 600; }
@@ -259,8 +265,7 @@ body.menu footer.quiet { display: flex; }
 /* 走行の記録 */
 #rec { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 50px); color: var(--ink2); font-size: 12px; pointer-events: none; }
 #rec b { color: #ff5a4e; font-weight: 600; }
-@media (min-aspect-ratio: 4/3) { #rec { top: calc(env(safe-area-inset-top) + 8px); } }
-footer a.button { flex: 1 1 40%; justify-content: center; background: var(--panel); color: var(--ink); font-weight: 400; white-space: nowrap; }
+@media (min-aspect-ratio: 4/3) { #rec { top: calc(env(safe-area-inset-top) + 20px); right: calc(max(16px, env(safe-area-inset-right)) + 48px); } }
 #record[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #ff5a4e; }
 
 /* 画面の撮影とシフトレンジの調査 */

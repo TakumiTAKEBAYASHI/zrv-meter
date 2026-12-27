@@ -146,7 +146,6 @@ function buttons() {
   $('connect').textContent = wanted ? '切断' : 'ユニットに接続';
   $('demo').hidden = wanted;
   $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
-  $('actions').classList.toggle('quiet', wanted && $('diag').hidden && !busy); // 走行中は画面を広く使う
   $('scan').disabled = !poller || busy;
   $('probe').disabled = $('lamp-probe').disabled = $('turn-probe').disabled = !poller || busy;
 }
@@ -271,7 +270,7 @@ function disconnect() {
   obd = null;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
-  status('idle', '未接続');
+  status('idle', '未接続（右上の ≡ から接続）');
   buttons();
 }
 
@@ -641,13 +640,25 @@ $('connect').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) keepAwake(); });
 
-// 走行中はボタン類を隠し、タップで数秒だけ出す
-let menuTimer;
-$('cluster').onclick = $('meter').onclick = () => {
-  clearTimeout(menuTimer);
-  const open = document.body.classList.toggle('menu');
-  if (open) menuTimer = setTimeout(() => document.body.classList.remove('menu'), 5000);
-};
+// ---- 右上のメニュー ----
+function menu(open) {
+  $('menu').hidden = $('menu-back').hidden = !open;
+  $('menu-button').setAttribute('aria-expanded', open);
+  document.body.classList.toggle('menu', open);
+}
+$('menu-button').onclick = () => menu($('menu').hidden);
+$('menu-back').onclick = () => menu(false);
+// 選んだら閉じる。記録のオン・オフは、変わったことが見えるように開いたままにする
+$('menu').addEventListener('click', (e) => { const item = e.target.closest('button, a'); if (item && item.id !== 'record') menu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('menu-button').focus(); } });
+
+// お知らせはタップで消える。接続中はメーターを隠し続けないよう、しばらくすると消す
+let messageTimer;
+$('message').onclick = () => { $('message').textContent = ''; };
+new MutationObserver(() => {
+  clearTimeout(messageTimer);
+  if ($('message').textContent) messageTimer = setTimeout(() => { if (wanted) $('message').textContent = ''; }, 8000);
+}).observe($('message'), { childList: true });
 
 build();
 const sensor = new GSensor();

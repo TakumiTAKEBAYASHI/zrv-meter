@@ -11,12 +11,24 @@
 </head>
 <body>
 <header>
-  <p id="status" role="status" data-state="idle">未接続</p>
-  <nav>
+  <p id="status" role="status" data-state="idle">未接続（右上の ≡ から接続）</p>
+  <button id="menu-button" aria-label="メニュー" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button>
+</header>
+<div id="menu-back" hidden></div>
+<nav id="menu" aria-label="メニュー" hidden>
+  <button id="connect" class="primary" disabled>ユニットに接続</button>
+  <button id="demo" disabled>デモを見る</button>
+  <button id="dest">目的地</button>
+  <button id="record" aria-pressed="false">走行を記録: オフ</button>
+  <a id="logs" href="replay.html">記録を見る</a>
+  <button id="shot">画面を撮影</button>
+  <div class="tabs">
     <button id="tab-meter" aria-pressed="true">メーター</button>
     <button id="tab-diag" aria-pressed="false">診断</button>
-  </nav>
-</header>
+  </div>
+</nav>
+<p id="message" role="alert"></p>
+
 
 <p id="rec" hidden><b>● 記録中</b> <span></span></p>
 <main id="meter"></main>
@@ -57,15 +69,6 @@
   <textarea id="log" readonly rows="14" aria-label="通信ログ"></textarea>
 </main>
 
-<footer id="actions">
-  <p id="message" role="alert"></p>
-  <button id="connect" class="primary" disabled>ユニットに接続</button>
-  <button id="demo" disabled>デモを見る</button>
-  <button id="record" aria-pressed="false">走行を記録: オフ</button>
-  <button id="dest">目的地</button>
-  <button id="shot">画面を撮影</button>
-  <a id="logs" class="button" href="replay.html">記録を見る</a>
-</footer>
 <section id="dest-panel" role="dialog" aria-label="目的地" hidden>
   <form class="row dest-form">
     <input type="search" enterkeyhint="search" autocomplete="off" placeholder="施設名・住所" aria-label="施設名・住所">
