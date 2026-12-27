@@ -133,7 +133,16 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   squeezes.push((m) => { unit.style.opacity = Math.abs(1 - 2 * m); }); // 数字の上を横切る間は消す
   add(shift(speed, [500, 276], [500, 134], 0.62), shift(unit, [500, 306], [598, 125], 0.85));
   let kmh = 0;
-  on('speed', (d, raw) => { speed.textContent = d.text; kmh = raw ?? 0; });
+  on('speed', (d, raw) => {
+    if (speed.textContent.length !== d.text.length) {
+      // 3桁は、くぼみの赤い線にかからない大きさにして、上下の中央をそろえる
+      const long = d.text.length > 2;
+      speed.setAttribute('font-size', long ? 92 : 128);
+      speed.setAttribute('y', long ? 264 : 276);
+    }
+    speed.textContent = d.text;
+    kmh = raw ?? 0;
+  });
 
   // シフトレンジ。読めていないときは出さない
   const range = S('g', { class: 'range', role: 'img' });
