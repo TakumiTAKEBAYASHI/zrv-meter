@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 読み取り以外を車に送らないための制限（Mode 01 = 現在値の読み取り）。
 // ホンダ独自の項目の読み取り（Mode 22）は、シフトレンジと、レンジやランプを調べる候補に限る。
-// ウインカーを調べている間（wide）だけ、2000〜8FFF の読み取りも許す。
+// ウインカーを調べている間（wide）だけ、2000〜8FFF と部品番号（F181・F112）の読み取りも許す。
 // ATで始まるものはユニット自身の設定で、車には送られない
 const ALLOWED = /^(ATZ|ATI|ATE0|ATL0|ATS0|ATH1|ATAT1|ATDPN|ATSP[0-9A]|ATSH(7DF|7E[0-7]|DB33F1|DBEFF1|DA[0-9A-F]{2}F1)|01([0-9A-F]{2}){1,6})$/;
 

@@ -7,8 +7,9 @@ async function drawSvg(ctx, svg, box) {
   const copy = svg.cloneNode(true);
   const from = svg.querySelectorAll('*'), to = copy.querySelectorAll('*');
   from.forEach((node, i) => {
-    if (node.closest('defs')) return;
     const css = getComputedStyle(node);
+    if (node.tagName === 'stop') to[i].setAttribute('style', `stop-color:${css.stopColor}`); // 線の色は css で変わる
+    if (node.closest('defs')) return;
     to[i].setAttribute('style', SVG_STYLES.map((k) => `${k}:${css.getPropertyValue(k)}`).join(';')
       .replace(/url\("?[^")]*#([^")]+)"?\)/g, 'url(#$1)'));
   });

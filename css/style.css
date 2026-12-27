@@ -134,7 +134,33 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .tach-scale { stroke: #c4cad2; stroke-width: 1.5; }
 .tick { stroke: #c4cad2; stroke-width: 1.2; }
 .tick.major { stroke: #fff; stroke-width: 3; }
-.divider { stroke: url(#edge); stroke-width: 4; }
+.divider { stroke: url(#edge); stroke-width: 4; transition: stroke-width .4s; }
+/* 赤い線と、速度の後ろの光。回生中は緑、EV走行中は青、強い加速では明るい赤 */
+#cluster-svg { --line: #ff4a3d; --glow-in: #e0231c; --glow-mid: #8f1410; }
+#cluster-svg[data-mood="regen"] { --line: #2fd98c; --glow-in: #14935a; --glow-mid: #0b5234; }
+#cluster-svg[data-mood="ev"] { --line: #4da6ff; --glow-in: #1b6fd0; --glow-mid: #103f7c; }
+#cluster-svg[data-mood="strong"] { --line: #ff2a1c; --glow-in: #ff3a22; --glow-mid: #c21a10; }
+#cluster-svg[data-mood="strong"] .divider { stroke-width: 7; }
+.edge-stop { stop-color: var(--line); transition: stop-color .4s; }
+.glow-in { stop-color: var(--glow-in); transition: stop-color .4s; }
+.glow-mid { stop-color: var(--glow-mid); transition: stop-color .4s; }
+.flow-body { fill: none; stroke: #4a515c; stroke-width: 1.5; }
+.flow path { stroke-linejoin: round; }
+.pipe, .stream { fill: none; stroke-width: 7; stroke: #2b313b; }
+.stream { stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 13; visibility: hidden; }
+[data-on="drive"] .pipe { stroke: var(--assist); }
+[data-on="regen"] .pipe { stroke: var(--regen); }
+[data-on="burn"] .pipe { stroke: var(--engine); }
+[data-on="drive"] .stream, [data-on="regen"] .stream, [data-on="burn"] .stream { visibility: inherit; animation: stream .5s linear infinite; }
+[data-on="regen"] .stream { animation-direction: reverse; }
+@keyframes stream { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+.flow-part rect { fill: #14161d; stroke: #5d6673; stroke-width: 1.5; }
+.flow-part.lit rect { stroke: #fff; }
+#cluster-svg .flow-part text { fill: var(--ink2); font-size: 15px; }
+#cluster-svg .flow-part.lit text { fill: var(--ink); }
+.flow-motor { fill: #7d8592; stroke: #14161d; stroke-width: 2; }
+#cluster-svg .flow-label { font-size: 17px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .stream { animation: none !important; } }
 .meterline { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
 .side-track { stroke: #4a515c; stroke-width: 3; }
 .side-fill { stroke: #fff; stroke-width: 6; }

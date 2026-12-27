@@ -328,7 +328,7 @@ const PROBES = {
   },
   turn: {
     title: 'ウインカー', Probe: TurnProbe, parked: true, wide: true,
-    steps: TURN_STEPS.map((s, i) => ({ ...s, skip: false, ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。最初の調査は10分ほどかかります。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
+    steps: TURN_STEPS.map((s, i) => ({ ...s, skip: false, ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。最初の調査は10〜15分ほどかかります。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
     pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
   },
 };

@@ -5,6 +5,7 @@ import { RANGE_NAMES } from './pids.js';
 import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
 import { slide } from './slide.js';
+import { NO_FLOW, Steady, flowOf } from './flow.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -70,9 +71,9 @@ export function buildCluster(svg, g, lampState, tireState, map) {
 
   svg.innerHTML = `<defs>
     <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="500" cy="322" r="200">
-      <stop offset="0" stop-color="#e0231c"/><stop offset=".55" stop-color="#8f1410" stop-opacity=".75"/><stop offset="1" stop-color="#3a0806" stop-opacity="0"/>
+      <stop offset="0" class="glow-in"/><stop offset=".55" class="glow-mid" stop-opacity=".75"/><stop offset="1" class="glow-mid" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="edge" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3d" stop-opacity="0"/><stop offset=".12" stop-color="#ff4a3d"/><stop offset=".88" stop-color="#ff4a3d"/><stop offset="1" stop-color="#ff4a3d" stop-opacity="0"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2="1"><stop offset="0" class="edge-stop" stop-opacity="0"/><stop offset=".12" class="edge-stop"/><stop offset=".88" class="edge-stop"/><stop offset="1" class="edge-stop" stop-opacity="0"/></linearGradient>
     <linearGradient id="sep" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <linearGradient id="tach" gradientUnits="userSpaceOnUse" x1="90" x2="770" y1="0" y2="0"><stop offset="0" stop-color="#7a1f12"/><stop offset=".3" stop-color="#85501f"/><stop offset="1" stop-color="#93852a"/></linearGradient>
     <pattern id="hex" width="9" height="15.6" patternUnits="userSpaceOnUse">
@@ -368,13 +369,54 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     }
   };
 
-  // タップで 車両情報 → 空気圧 → 地図 → 車のアイコン の順に切り替える（使わないものは飛ばす）。選んだものを次回も使う
+  // ---- エネルギーの流れ（上から見た車。上が前） ----
+  const flowBox = S('g', { class: 'flow' });
+  const wheel = (x, y) => S('rect', { x: x - 5, y: y - 13, width: 10, height: 26, rx: 3, class: 'tire-wheel' });
+  // 線は、駆動のときに力が進む向きで書く
+  const pipes = {
+    engine: ['M455,358V381H490'],
+    battery: ['M500,418V388'],
+    wheels: ['M490,381H400', 'M510,381H600'],
+  };
+  const lines = Object.entries(pipes).map(([id, ds]) => {
+    const parts = ds.flatMap((d) => ['pipe', 'stream'].map((cls) => S('path', { d, class: cls })));
+    const g = S('g', { class: `line-${id}` });
+    g.append(...parts);
+    return [id, g];
+  });
+  const part = (x, y, w, h, name) => {
+    const g = S('g', { class: 'flow-part' });
+    g.append(S('rect', { x, y, width: w, height: h, rx: 5 }), S('text', { x: x + w / 2, y: y + h / 2 + 5, class: 'mid' }, name));
+    return g;
+  };
+  const engineBox = part(414, 335, 82, 25, 'エンジン'), batteryBox = part(453, 415, 94, 27, '電池');
+  const motor = S('circle', { cx: 500, cy: 381, r: 9, class: 'flow-motor' });
+  const flowText = S('text', { x: 500, y: 463, class: 'mid flow-label' });
+  flowBox.append(S('path', { d: 'M414,452V350Q414,328 440,328H560Q586,328 586,350V452', class: 'flow-body' }),
+    wheel(396, 381), wheel(604, 381), wheel(396, 433), wheel(604, 433), ...lines.map(([, g]) => g), motor, engineBox, batteryBox, flowText);
+  let flow = NO_FLOW;
+  const seen = {}, mood = new Steady('');
+  const drawFlow = () => {
+    flow = flowOf(seen, flow);
+    const state = { engine: flow.engine ? 'burn' : '', battery: { out: 'drive', in: 'regen' }[flow.battery] ?? '', wheels: flow.wheels ?? '' };
+    for (const [id, g] of lines) if (g.dataset.on !== state[id]) g.dataset.on = state[id];
+    engineBox.classList.toggle('lit', flow.engine);
+    batteryBox.classList.toggle('lit', !!flow.battery);
+    if (flowText.textContent !== flow.label) flowText.textContent = flow.label;
+    const color = mood.put(flow.mood, performance.now());
+    if (svg.dataset.mood !== color) svg.dataset.mood = color; // 赤い線の色（css）
+  };
+  for (const [name, id] of Object.entries({ speed: 'speed', rpm: 'rpm', engine: 'enginePower', battery: 'hybridPower' })) {
+    on(id, (_, raw) => { seen[name] = raw; if (name === 'battery') drawFlow(); }); // 電池は最後に届く
+  }
+
+  // タップで 車両情報 → 空気圧 → 地図 → 車のアイコン → エネルギーの流れ の順に切り替える（使わないものは飛ばす）。選んだものを次回も使う
   const STORE = 'zrv-center';
   const carGroup = S('g');
   carGroup.append(carBox);
   const mapGroup = S('g');
   mapGroup.append(S('text', { x: 500, y: 400, class: 'small mid hint map-hint' }, '接続すると地図を表示'));
-  const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(map ? [['map', mapGroup]] : []), ...(car ? [['car', carGroup]] : [])];
+  const pages = [['info', grid], ...(tireState ? [['tires', tires]] : []), ...(map ? [['map', mapGroup]] : []), ...(car ? [['car', carGroup]] : []), ['flow', flowBox]];
   const center = S('g', { class: pages.length > 1 ? 'center switch' : 'center' });
   center.append(S('rect', { x: 350, y: 326, width: 300, height: 154, fill: 'transparent' }), ...pages.map(([, node]) => node));
   const dots = pages.length > 1 ? pages.map((_, i) => S('circle', { cx: 500 + (i - (pages.length - 1) / 2) * 14, cy: 473, r: 3, class: 'page-dot' })) : [];
