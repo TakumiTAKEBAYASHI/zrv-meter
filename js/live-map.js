@@ -1,6 +1,6 @@
 // 走行中の地図。表示している間だけ、周辺の地図データを OpenFreeMap から読み込む（場所が配信元に伝わる）
 import { zoomFor } from './follow.js';
-import { CREDIT, mapStyle } from './map-style.js';
+import { CREDIT, THEMES, mapStyle } from './map-style.js';
 import { distanceText, toward } from './places.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
@@ -8,7 +8,7 @@ const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
 const RETRY_MS = 10000;
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
-const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d';
+const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', THEME = 'zrv-map-theme';
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -33,6 +33,7 @@ export class LiveMap {
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
       <button class="live-map-tilt" aria-label="地図の見え方"><span></span></button>
+      <button class="live-map-theme" aria-label="地図の色"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M0,-8A8,8 0 0 1 0,8Z" class="half"/><path d="M0,-8A8,8 0 1 1 0,8A8,8 0 1 1 0,-8Z" class="rim"/></svg></button>
       <button class="live-map-voice" aria-label="音声案内"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M-9,-3H-5L0,-8V8L-5,3H-9Z" class="box"/><path d="M4,-4Q7,0 4,4M7,-7Q12,0 7,7" class="wave"/><path d="M4,-4L11,4M11,-4L4,4" class="mute"/></svg></button>`;
     this.here = box.querySelector('.live-map-here');
     this.text = box.querySelector('.live-map-text');
@@ -57,6 +58,15 @@ export class LiveMap {
     this.pitch = 0;
     this.tiltButton = box.querySelector('.live-map-tilt');
     this.#view();
+    this.theme = 'dark';
+    try { this.theme = localStorage.getItem(THEME) ?? 'dark'; } catch { /* 毎回暗い色から */ }
+    this.#paint(THEMES[this.theme] ? this.theme : 'dark');
+    box.querySelector('.live-map-theme').onclick = (e) => {
+      e.stopPropagation();
+      const names = Object.keys(THEMES);
+      this.#paint(names[(names.indexOf(this.theme) + 1) % names.length]);
+      try { localStorage.setItem(THEME, this.theme); } catch { /* 今回だけ使う */ }
+    };
     this.button.onclick = (e) => {
       e.stopPropagation(); // ページの切り替えやメニューを動かさない
       this.#view(!this.north, this.tilt);
@@ -65,6 +75,15 @@ export class LiveMap {
       e.stopPropagation();
       if (this.north) this.#view(false, true); else this.#view(false, !this.tilt);
     };
+  }
+
+  // 色だけを塗り替える。地図のデータは読み直さない
+  #paint(theme) {
+    this.theme = theme;
+    this.box.dataset.theme = theme;
+    this.box.querySelector('.live-map-theme').setAttribute('aria-label', `地図の色: ${THEMES[theme].name}`);
+    if (!this.painted) return; // 準備中なら、できたときに塗る
+    for (const { id, paint } of mapStyle(null, '', theme).layers) for (const [k, v] of Object.entries(paint)) this.map.setPaintProperty(id, k, v);
   }
 
   #view(north = this.north, tilt = this.tilt) {
@@ -147,13 +166,13 @@ export class LiveMap {
       const { tiles, minzoom, maxzoom } = info;
       const map = new lib.Map({
         container: this.box.querySelector('.live-map-canvas'),
-        style: mapStyle({ type: 'vector', tiles, minzoom, maxzoom }, `${HOST}/fonts/{fontstack}/{range}.pbf`),
+        style: mapStyle({ type: 'vector', tiles, minzoom, maxzoom }, `${HOST}/fonts/{fontstack}/{range}.pbf`, this.theme),
         center: [at.lon, at.lat], zoom: 16, interactive: false, attributionControl: false, fadeDuration: 0,
         pixelRatio: Math.min(2, devicePixelRatio || 1), maxTileCacheSize: 30, localIdeographFontFamily: "'Hiragino Sans', sans-serif",
       });
       map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
       map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
-      map.once('load', () => map.getSource('route').setData(line(this.route)));
+      map.once('load', () => { map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); });
       this.map = map;
       this.problem = '';
     } catch (e) {
