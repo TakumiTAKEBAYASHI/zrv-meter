@@ -256,6 +256,25 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #live-map[data-theme="light"] .live-map-text { color: #1d2530; }
 .live-map-tilt span { display: block; width: 36px; height: 36px; border-radius: 50%; background: rgba(12, 15, 20, .75); font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; }
 body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #0c0f14; box-shadow: 0 0 0 5px #0c0f14; opacity: .85; }
+/* 高速道路のこの先の施設 */
+.live-map-road { display: none; }
+.wide .live-map-road:not([hidden]) { display: flex; flex-direction: column; position: absolute; right: max(10px, env(safe-area-inset-right)); top: 52px; width: 226px; max-height: calc(100% - var(--band) - 88px); border-radius: 12px; background: rgba(12, 15, 20, .84); color: #fff; cursor: pointer; overflow: hidden; }
+.live-map-road p { flex: none; display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 5px 10px 3px; font-size: 12px; color: #c4cad2; white-space: nowrap; }
+.live-map-road p b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.live-map-road ol { flex: 1; min-height: 0; margin: 0; padding: 0 0 4px; list-style: none; overflow: hidden; }
+.live-map-road[aria-expanded="true"] ol { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.live-map-road li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.live-map-road li:first-child { height: 48px; background: rgba(255, 255, 255, .1); }
+.live-map-road em { border-radius: 5px; background: #1c8a4f; font-size: 13px; font-style: normal; font-weight: 700; line-height: 22px; text-align: center; }
+.live-map-road em.rest { background: #1f6fd6; }
+.live-map-road em.fork { background: #7b5bc4; }
+.live-map-road li > span { min-width: 0; line-height: 1.2; }
+.live-map-road strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.live-map-road li:first-child strong { font-size: 17px; }
+.live-map-road small { font-size: 10.5px; color: #c4cad2; }
+.live-map-road small.out { color: #ffe629; font-weight: 700; }
+.live-map-road i { font-style: normal; font-size: 15px; font-weight: 600; line-height: 1.15; text-align: right; white-space: nowrap; }
+.live-map-road i small { display: block; font-weight: 400; }
 .wide .live-map-here { width: 44px; height: 44px; margin: -22px; }
 .wide .live-map-credit { max-width: 34%; right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
 .wide .live-map-north { left: max(8px, env(safe-area-inset-left)); top: 12px; width: 52px; height: 52px; }

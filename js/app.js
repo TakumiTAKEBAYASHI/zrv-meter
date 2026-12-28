@@ -18,6 +18,7 @@ import { capture } from './capture.js';
 import { Destination } from './destination.js';
 import { Follower } from './follow.js';
 import { LiveMap } from './live-map.js';
+import { Highway } from './highway.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -535,7 +536,21 @@ function drawMap() {
   if (!show) return;
   const left = guide.update(at, now, !isDemo); // デモは同じ道を回り続けるので、引き直さない
   voice.update(guide.route, left?.next, kmh, now);
+  drawRoad(at, kmh, left, now);
   liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now, left ? { ...left, time: left.s == null ? '' : minutesText(left.s) } : null, guide.problem || (guide.busy ? 'ルートを計算中…' : ''));
+}
+
+// ---- 高速道路のこの先の施設（広げた地図の右側） ----
+const highway = new Highway();
+let roadAt = 0;
+function drawRoad(at, kmh, left, now) {
+  if (now - roadAt < 500) return;
+  roadAt = now;
+  if (!$('live-map').classList.contains('wide')) return;
+  highway.load();
+  // デモは高速道路を走らないので、東名高速を走っていることにして見せる
+  const next = isDemo ? highway.demo(demoGps?.gone ?? 0, kmh, now) : highway.update(at, kmh ?? (follower.gpsSpeed == null ? null : follower.gpsSpeed * 3.6), guide.route, left, now);
+  liveMap.road.show(next);
 }
 
 // ---- 走行の記録 ----
