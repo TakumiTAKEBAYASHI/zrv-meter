@@ -13,7 +13,6 @@ import { RANGES, ShiftProbe } from './shift-probe.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { keyFrom, readQr } from './qr.js';
 import { Voice } from './voice.js';
-import { TURN_STEPS, TurnProbe } from './turn-probe.js';
 import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
 import { Destination } from './destination.js';
@@ -147,7 +146,7 @@ function buttons() {
   $('demo').hidden = wanted;
   $('logs').hidden = wanted; // 別のページに移ると接続が切れるため
   $('scan').disabled = !poller || busy;
-  $('probe').disabled = $('lamp-probe').disabled = $('turn-probe').disabled = !poller || busy;
+  $('probe').disabled = $('lamp-probe').disabled = !poller || busy;
 }
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
@@ -326,11 +325,6 @@ const PROBES = {
     steps: LAMP_STEPS.map((s, i) => ({ ...s, skip: !s.id.startsWith('off'), ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
     pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
   },
-  turn: {
-    title: 'ウインカー', Probe: TurnProbe, parked: true, wide: true,
-    steps: TURN_STEPS.map((s, i) => ({ ...s, skip: false, ask: `${i ? '' : 'P に入れ、パーキングブレーキをかけてください。最初の調査は10〜15分ほどかかります。'}${s.ask}「読む」を押してください。終わるまでそのままにします。` })),
-    pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
-  },
 };
 let probeReport = '';
 let probing = null; // { probe, step, of, reading }
@@ -356,7 +350,6 @@ async function startProbe(kind) {
     if (kind.parked && current.supported.has(RANGE) && (await current.readRange() ?? await current.readRange()) !== 0) throw new Error('P に入っていることを確認できないため、中止しました');
     return true;
   };
-  current.elm.wide = !!kind.wide;
   probing = { kind, probe: new kind.Probe((ecu, did) => current.readDid(ecu, did), stopped), step: 0, of: current };
   $('probe-panel').hidden = false;
   $('probe-result').hidden = $('probe-shot').hidden = true;
@@ -376,7 +369,7 @@ async function probeStep() {
     return;
   }
   if (probing !== p) return;
-  if (p.probe.finished) endProbe(p.probe.finished); else probeNext();
+  probeNext();
 }
 function probeNext() {
   if (++probing.step < probing.kind.steps.length) probeAsk();
@@ -385,7 +378,6 @@ function probeNext() {
 function endProbe(text) {
   const p = probing;
   probing = null;
-  p.of.elm.wide = false;
   if (p.probe.samples.length) {
     probeReport = `\n--- ${p.kind.title}調査 ---\n${p.probe.report(true)}`;
     $('probe-result').textContent = p.probe.report();
@@ -617,7 +609,6 @@ $('copy').onclick = copy;
 $('save').onclick = save;
 $('probe').onclick = () => startProbe(PROBES.shift);
 $('lamp-probe').onclick = () => startProbe(PROBES.lamp);
-$('turn-probe').onclick = () => startProbe(PROBES.turn);
 $('probe-read').onclick = probeStep;
 $('probe-skip').onclick = probeNext;
 $('probe-shot').onclick = () => shoot($('probe-panel'));

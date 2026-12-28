@@ -18,7 +18,7 @@ test('モード22は候補だけ送れる。書き込みや診断の開始は送
   const elm = new ElmSession({ write: async (c) => { sent.push(c.trim()); elm.transport.onData('NO DATA\r>'); } });
   for (const did of ALLOWED_DIDS) await elm.command(`22${did}`);
   assert.equal(sent.length, ALLOWED_DIDS.size);
-  for (const c of ['22F190', '222321', '22201', '2220012010', '2E200101', '2F200103', 'ATSHDBFFF1', '1003', '2701', '3101FF00', '1101', '14FFFFFF', '222001\r04', '22200104']) await assert.rejects(elm.command(c), c);
+  for (const c of ['22F190', '22F181', '227ABC', '225123', '222321', '22201', '2220012010', '2E200101', '2F200103', 'ATSHDBFFF1', '1003', '2701', '3101FF00', '1101', '14FFFFFF', '222001\r04', '22200104']) await assert.rejects(elm.command(c), c);
   assert.equal(sent.length, ALLOWED_DIDS.size);
   assert.ok(TARGETS.reduce((n, t) => n + t.dids.length, 0) < 200);
 });

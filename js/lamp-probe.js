@@ -18,7 +18,7 @@ export const LAMP_STEPS = [
   { id: 'off2', name: '消灯2', ask: 'ライトを消して、最初と同じ状態に戻して' },
 ];
 const REPEAT = 5; // 点滅は、続けて読んだ値が変わることで見分ける
-const BLINKS = new Set(['left', 'right', 'hazard']);
+const BLINKS = new Set(['left', 'right']);
 const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 
 export class LampProbe extends ShiftProbe {
