@@ -150,7 +150,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   const letters = RANGE_NAMES.map((n, i) => S('text', { x: 700 + i * 40, y: 213, class: 'mid' }, n));
   range.append(mark, ...letters);
   range.style.display = 'none';
-  add(shift(range, [760, 213], [112, 456], 1));
+  add(shift(range, [760, 213], [98, 454], 0.75));
   squeezes.push((m) => { range.style.opacity = Math.max(0, Math.abs(1 - 2 * m) * 2 - 1); }); // 速度の上を横切る間は消す
   on('shiftRange', (_, raw) => {
     range.style.display = raw == null ? 'none' : '';
@@ -167,7 +167,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
   mode.append(S('path', { d: EV, class: 'body' }));
   mode.style.display = 'none';
-  add(shift(mode, [88, 372], [190, 427], 1.3));
+  add(shift(mode, [88, 372], [160, 432], 0.95));
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
   const carBox = S('svg', { x: 350, y: 322, width: 300, height: 158, 'aria-label': '車のランプ' });
   const car = c.showCar ? buildCar(carBox) : null;
@@ -238,7 +238,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   });
 
   // ---- 地図を広げたときの帯の項目 ----
-  for (const [id, x, label] of [['soc', 300, '電池'], ['hybridPower', 728, 'ハイブリッド'], ['enginePower', 838, 'エンジン'], ['fuelLevel', 932, '燃料']]) {
+  for (const [id, x, label] of [['soc', 268, '電池'], ['hybridPower', 728, 'ハイブリッド'], ['enginePower', 838, 'エンジン'], ['fuelLevel', 932, '燃料']]) {
     const value = S('text', { x, y: 463, class: 'value mid', 'font-size': 27 });
     const text = S('tspan'), unit = S('tspan', { class: 'band-unit', dx: 2 });
     value.append(text, unit);
