@@ -54,23 +54,6 @@ function onRoad(s) {
   const a = ROAD[i], b = ROAD[(i + 1) % ROAD.length], k = left / step(i);
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
-// カメラのナビをデモで見るための道。1周の少し手前を目的地とし、大きく曲がるところを案内する
-export function demoRoute() {
-  const n = ROAD.length - 25, points = ROAD.slice(0, n).map(([lat, lon]) => [lon, lat]), run = [0];
-  for (let i = 1; i < n; i++) run.push(run[i - 1] + step(i - 1));
-  const face = (i) => Math.atan2((ROAD[i + 1][1] - ROAD[i][1]) * EAST, (ROAD[i + 1][0] - ROAD[i][0]) * 111320);
-  const turns = LOOP.flatMap((_, k) => {
-    const i = k * 30;
-    if (i < 15 || i + 15 >= n) return [];
-    const d = face(i + 14) - face(i - 15), deg = (Math.atan2(Math.sin(d), Math.cos(d)) * 180) / Math.PI;
-    if (Math.abs(deg) < 25) return [];
-    const right = deg > 0, sharp = Math.abs(deg) > 50;
-    return [{ at: run[i], shape: (right ? 1 : -1) * (sharp ? 90 : 45), text: sharp ? (right ? '右折' : '左折') : right ? '斜め右へ' : '斜め左へ', name: 'デモの道' }];
-  });
-  turns.push({ at: run[n - 1], shape: 'goal', text: '目的地', name: '' });
-  return { points, run, meters: run[n - 1], seconds: run[n - 1] / 11, turns };
-}
-
 export class DemoGps {
   constructor() { this.t = 0; this.gone = 0; }
   #go(ms) { for (; this.t < ms / 1000; this.t += 0.1) this.gone += demoCar(this.t).speed / 36; }

@@ -288,30 +288,6 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
 .dest-note a { color: inherit; }
 
-/* カメラでナビ */
-#ar { position: fixed; z-index: 1; inset: 0; overflow: hidden; background: linear-gradient(#26384d, #4b5a68 50%, #2b2e33 50%, #17191c); color: #fff; user-select: none; -webkit-user-select: none; }
-#ar video, #ar canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#ar.aiming canvas { touch-action: none; cursor: move; }
-#ar p { margin: 0; }
-.ar-turn { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 130px); padding: 8px 16px 8px 8px; border-radius: 14px; background: rgba(12, 15, 20, .8); }
-.ar-turn.near { background: #1668d8; }
-.ar-turn svg { flex: none; width: 60px; height: 60px; }
-.ar-turn path { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-.ar-turn p { min-width: 0; }
-.ar-turn b { display: block; font-size: 32px; line-height: 1.1; }
-.ar-turn span, .ar-turn i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-style: normal; }
-.ar-turn i { font-size: 13px; opacity: .85; }
-.ar-turn i:empty { display: none; }
-.ar-text { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); width: max-content; max-width: min(480px, calc(100% - 32px)); padding: 8px 14px; border-radius: 10px; background: rgba(12, 15, 20, .8); font-size: 15px; transform: translateX(-50%); pointer-events: none; }
-.ar-text:empty, .ar-left:empty { display: none; }
-.ar-speed { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: calc(env(safe-area-inset-bottom) + 14px); padding: 2px 12px; border-radius: 12px; background: rgba(12, 15, 20, .7); font-size: 14px; }
-.ar-speed b { font-size: 46px; line-height: 1.15; font-weight: 600; }
-.ar-left { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 20px); padding: 6px 12px; border-radius: 10px; background: rgba(12, 15, 20, .7); font-size: 15px; }
-.ar-credit { position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: max(2px, calc(env(safe-area-inset-bottom) - 2px)); font-size: 9px; line-height: 14px; text-shadow: 0 0 3px #000; }
-.ar-buttons { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: grid; gap: 8px; justify-items: end; }
-.ar-buttons button { min-width: 48px; padding: 0 12px; background: rgba(12, 15, 20, .75); }
-.ar-buttons [aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
-
 /* 走行の記録 */
 #rec { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 50px); color: var(--ink2); font-size: 12px; pointer-events: none; }
 #rec b { color: #ff5a4e; font-weight: 600; }

@@ -113,7 +113,7 @@ export class RouteGuide {
     if (again && !this.arrived && !this.busy && this.offAt != null && now - this.offAt > OFF_MS && now >= this.askAt) this.#ask(at, now);
     const left = Math.max(0, 1 - hit.gone / (this.route.run.at(-1) || 1));
     const off = hit.off >= OFF_M;
-    return { next: off || this.arrived ? null : nextTurn(this.route.turns, hit.gone), gone: hit.gone, m: this.route.meters * left, s: this.route.seconds == null ? null : this.route.seconds * left, off };
+    return { next: off || this.arrived ? null : nextTurn(this.route.turns, hit.gone), m: this.route.meters * left, s: this.route.seconds == null ? null : this.route.seconds * left, off };
   }
 }
 export const minutesText = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60}分`; };

@@ -49,11 +49,6 @@ async function draw(ctx, node, dx, dy) {
   if (css.display === 'none' || css.visibility === 'hidden') return;
   const box = { x: r.left + dx, y: r.top + dy, width: r.width, height: r.height };
   if (node.tagName.toLowerCase() === 'svg') { await drawSvg(ctx, node, box); return; }
-  if (node.tagName === 'VIDEO') { // 画面いっぱいに広げ、はみ出た分は切る
-    const { videoWidth: w, videoHeight: h } = node, k = Math.max(box.width / w, box.height / h);
-    if (w) ctx.drawImage(node, (w - box.width / k) / 2, (h - box.height / k) / 2, box.width / k, box.height / k, box.x, box.y, box.width, box.height);
-    return;
-  }
   if (node.tagName === 'CANVAS') { node.repaint?.(); if (node.width) ctx.drawImage(node, box.x, box.y, box.width, box.height); return; }
   if (!/^(rgba\(.*, 0\)|transparent)$/.test(css.backgroundColor) && r.width && r.height) {
     ctx.fillStyle = css.backgroundColor;
