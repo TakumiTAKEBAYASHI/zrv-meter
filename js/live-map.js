@@ -9,6 +9,13 @@ import { isNear, turnDistance, turnPath } from './turns.js';
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
 const RETRY_MS = 10000;
+// 自車の矢印。左右の面の明るさを変えて、立体に見せる
+const HERE = `<g><defs>
+  <linearGradient id="here-left" x2="0" y2="1"><stop offset="0" stop-color="#ff7a6b"/><stop offset="1" stop-color="#ff3324"/></linearGradient>
+  <linearGradient id="here-right" x2="0" y2="1"><stop offset="0" stop-color="#d41a10"/><stop offset="1" stop-color="#8f0d08"/></linearGradient>
+  <radialGradient id="here-glow"><stop offset="0" stop-color="#ff4a3d" stop-opacity=".75"/><stop offset=".55" stop-color="#ff4a3d" stop-opacity=".28"/><stop offset="1" stop-color="#ff4a3d" stop-opacity="0"/></radialGradient>
+</defs><circle r="24" fill="url(#here-glow)"/><path class="shade" d="M0,-11.8L12.5,16.2L0,10.2L-12.5,16.2Z"/><path class="edge" d="M0,-16L12.5,12L0,6L-12.5,12Z"/>
+<path d="M0,-16V6L-12.5,12Z" fill="url(#here-left)"/><path d="M0,-16V6L12.5,12Z" fill="url(#here-right)"/></g>`;
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
 const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color';
 const COLORS = ['auto', 'light', 'dusk', 'dark'];
@@ -33,7 +40,7 @@ export class LiveMap {
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
-      <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
+      <svg class="live-map-here" viewBox="-24 -24 48 48">${HERE}</svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <div class="live-map-road" role="button" tabindex="0" aria-label="この先の施設" aria-expanded="false" hidden><p><b></b><span></span></p><ol></ol></div>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>

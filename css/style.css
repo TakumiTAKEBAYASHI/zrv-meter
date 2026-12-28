@@ -277,7 +277,8 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-road small.out { color: #ffe629; font-weight: 700; }
 .live-map-road i { font-style: normal; font-size: 12.5px; font-weight: 600; line-height: 1.15; text-align: right; white-space: nowrap; }
 .live-map-road i small { display: block; font-weight: 400; }
-.wide .live-map-here { width: 44px; height: 44px; margin: -22px; }
+.wide .live-map-here { width: 76px; height: 76px; margin: -38px; }
+.tilted .live-map-here { transform: scaleY(.8); } /* 傾けた地図の上に寝かせる */
 .wide .live-map-credit { max-width: 34%; right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
 .wide .live-map-north { left: max(8px, env(safe-area-inset-left)); top: 12px; width: 52px; height: 52px; }
 .wide .live-map-north svg { width: 36px; height: 36px; }
@@ -287,9 +288,10 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 /* 3Dの遠くをかすませる */
 .live-map-haze { position: absolute; inset: 0 0 auto; height: 34%; background: linear-gradient(rgb(var(--haze, 10, 13, 18)), rgba(var(--haze, 10, 13, 18), 0)); opacity: 0; transition: opacity .3s; pointer-events: none; }
 .tilted .live-map-haze { opacity: 1; }
-.live-map-here { position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px; }
-.live-map-here path { fill: #ffe629; stroke: #101318; stroke-width: 2; stroke-linejoin: round; }
-.live-map-here.lost path { fill: #aeb7c2; }
+.live-map-here { position: absolute; left: 50%; width: 46px; height: 46px; margin: -23px; pointer-events: none; }
+.live-map-here .shade { fill: #05070a; stroke: #05070a; stroke-width: 3; stroke-linejoin: round; opacity: .55; }
+.live-map-here .edge { fill: #fff; stroke: #fff; stroke-width: 3.4; stroke-linejoin: round; }
+.live-map-here.lost { filter: grayscale(1); }
 .live-map-text { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; font-size: 14px; color: var(--ink); }
 .live-map-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 0 4px; font-size: 7.5px; line-height: 11px; text-align: right; color: #dde3ea; text-shadow: 0 0 2px #0c0f14, 0 0 2px #0c0f14, 0 0 3px #0c0f14; }
 #live-map[data-theme="light"] .live-map-credit { color: #1d2530; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
