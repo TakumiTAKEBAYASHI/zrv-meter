@@ -554,9 +554,6 @@ function record(now) {
     recorder.turn(() => (demoGps ? demoGps.turn(now - transport.start) : sensor.takeTurn()), now);
     if (poller) recorder.tick(poller.values, readG(), now);
   }
-  $('rec').hidden = !trip;
-  const text = !trip ? '' : gpsProblem || (now - recorder.gpsAt > 10000 ? 'GPS待ち' : !isDemo && sensor.state === 'ask' ? 'Gメーターをタップで精度向上' : '');
-  if ($('rec').lastChild.textContent !== text) $('rec').lastChild.textContent = text;
 }
 function showRecord() {
   $('record').textContent = `走行を記録: ${recOn ? 'オン' : 'オフ'}`;

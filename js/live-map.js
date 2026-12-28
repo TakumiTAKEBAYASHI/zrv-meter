@@ -2,13 +2,16 @@
 import { zoomFor } from './follow.js';
 import { CREDIT, THEMES, mapStyle } from './map-style.js';
 import { distanceText, toward } from './places.js';
+import { themeAt } from './sun.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
 const RETRY_MS = 10000;
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
-const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', THEME = 'zrv-map-theme';
+const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color';
+const COLORS = ['auto', 'light', 'dusk', 'dark'];
+const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -33,7 +36,7 @@ export class LiveMap {
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
       <button class="live-map-tilt" aria-label="地図の見え方"><span></span></button>
-      <button class="live-map-theme" aria-label="地図の色"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M0,-8A8,8 0 0 1 0,8Z" class="half"/><path d="M0,-8A8,8 0 1 1 0,8A8,8 0 1 1 0,-8Z" class="rim"/></svg></button>
+      <button class="live-map-theme" aria-label="地図の色"><svg viewBox="-16 -16 32 32"><circle r="15"/><text y="4" text-anchor="middle" class="auto">自動</text><path d="M0,-4.5A4.5,4.5 0 1 1 0,4.5A4.5,4.5 0 1 1 0,-4.5ZM0,-10V-7M0,7V10M-10,0H-7M7,0H10M-7,-7L-5,-5M5,5L7,7M-7,7L-5,5M5,-5L7,-7" class="light"/><path d="M0,-8A8,8 0 0 1 0,8Z" class="dusk"/><path d="M0,8A8,8 0 0 1 0,-8" class="dusk rim"/><path d="M3,-8A8.5,8.5 0 1 0 8,4A7,7 0 0 1 3,-8Z" class="dark"/></svg></button>
       <button class="live-map-voice" aria-label="音声案内"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M-9,-3H-5L0,-8V8L-5,3H-9Z" class="box"/><path d="M4,-4Q7,0 4,4M7,-7Q12,0 7,7" class="wave"/><path d="M4,-4L11,4M11,-4L4,4" class="mute"/></svg></button>`;
     this.here = box.querySelector('.live-map-here');
     this.text = box.querySelector('.live-map-text');
@@ -58,14 +61,15 @@ export class LiveMap {
     this.pitch = 0;
     this.tiltButton = box.querySelector('.live-map-tilt');
     this.#view();
-    this.theme = 'dark';
-    try { this.theme = localStorage.getItem(THEME) ?? 'dark'; } catch { /* 毎回暗い色から */ }
-    this.#paint(THEMES[this.theme] ? this.theme : 'dark');
+    this.color = 'auto'; // 選んだ色。自動なら太陽の高さで決める
+    try { this.color = localStorage.getItem(COLOR) ?? 'auto'; } catch { /* 毎回、自動から */ }
+    if (!COLORS.includes(this.color)) this.color = 'auto';
+    this.#recolor(null);
     box.querySelector('.live-map-theme').onclick = (e) => {
       e.stopPropagation();
-      const names = Object.keys(THEMES);
-      this.#paint(names[(names.indexOf(this.theme) + 1) % names.length]);
-      try { localStorage.setItem(THEME, this.theme); } catch { /* 今回だけ使う */ }
+      this.color = COLORS[(COLORS.indexOf(this.color) + 1) % COLORS.length];
+      this.#recolor(this.last);
+      try { localStorage.setItem(COLOR, this.color); } catch { /* 今回だけ使う */ }
     };
     this.button.onclick = (e) => {
       e.stopPropagation(); // ページの切り替えやメニューを動かさない
@@ -77,11 +81,18 @@ export class LiveMap {
     };
   }
 
+  #recolor(at, now = Date.now()) {
+    this.sunAt = now;
+    const button = this.box.querySelector('.live-map-theme'), theme = this.color === 'auto' ? themeAt(now, at) : this.color;
+    button.dataset.color = this.color;
+    button.setAttribute('aria-label', `地図の色: ${this.color === 'auto' ? '自動・' : ''}${THEMES[theme].name}`);
+    if (theme !== this.theme) this.#paint(theme);
+  }
+
   // 色だけを塗り替える。地図のデータは読み直さない
   #paint(theme) {
     this.theme = theme;
     this.box.dataset.theme = theme;
-    this.box.querySelector('.live-map-theme').setAttribute('aria-label', `地図の色: ${THEMES[theme].name}`);
     if (!this.painted) return; // 準備中なら、できたときに塗る
     for (const { id, paint } of mapStyle(null, '', theme).layers) for (const [k, v] of Object.entries(paint)) this.map.setPaintProperty(id, k, v);
   }
@@ -172,7 +183,8 @@ export class LiveMap {
       });
       map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
       map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
-      map.once('load', () => { map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); });
+      map.once('style.load', () => { map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); }); // 周りの地図が届くのを待たずに、ルートを出す
+      map.once('load', () => this.box.classList.add('ready'));
       this.map = map;
       this.problem = '';
     } catch (e) {
@@ -191,6 +203,8 @@ export class LiveMap {
     if (!at || !this.map) this.#drawTurn(null);
     if (!at || !this.map) this.chip.style.display = this.pin.style.display = 'none';
     if (!at) { this.say(note || 'GPS待ち…'); return; }
+    if (!this.last || now - this.sunAt > SUN_MS) this.#recolor(at, now);
+    this.last = at;
     if (!this.map) {
       this.say(this.problem ? '地図を読み込めません' : '地図を準備中…');
       this.#open(at, now);

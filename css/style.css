@@ -243,13 +243,18 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .live-map-theme { top: 120px; }
 .live-map-theme svg { display: block; width: 36px; height: 36px; }
 .live-map-theme circle { fill: #0c0f14; fill-opacity: .75; }
-.live-map-theme .half { fill: #fff; }
-.live-map-theme .rim { fill: none; stroke: #fff; stroke-width: 2; }
+.live-map-theme text { fill: #fff; font-size: 11px; font-weight: 700; }
+.live-map-theme path { fill: #fff; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.live-map-theme .rim { fill: none; }
+.live-map-theme:not([data-color="auto"]) .auto, .live-map-theme:not([data-color="light"]) .light, .live-map-theme:not([data-color="dusk"]) .dusk, .live-map-theme:not([data-color="dark"]) .dark { display: none; }
+/* 小さい地図は、地図だけを見せる。権利の表記は、利用条件に沿って数秒見せてから消す（広げた地図と診断画面ではいつも見られる） */
+#live-map:not(.wide) :is(.live-map-north, .live-map-dest, .live-map-turn) { display: none; }
+#live-map.on.ready:not(.wide) .live-map-credit { animation: credit-away .6s 6s forwards; }
+@keyframes credit-away { to { opacity: 0; visibility: hidden; } }
 #live-map[data-theme="dusk"] { background: #3a4757; --haze: 58, 71, 87; }
 #live-map[data-theme="light"] { background: #e9ecef; --haze: 214, 226, 238; }
 #live-map[data-theme="light"] .live-map-text { color: #1d2530; }
 .live-map-tilt span { display: block; width: 36px; height: 36px; border-radius: 50%; background: rgba(12, 15, 20, .75); font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; }
-body:has(#live-map.wide.on) #rec { top: calc(env(safe-area-inset-top) + 48px); padding: 2px 8px; border-radius: 8px; background: rgba(12, 15, 20, .8); }
 body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #0c0f14; box-shadow: 0 0 0 5px #0c0f14; opacity: .85; }
 .wide .live-map-here { width: 44px; height: 44px; margin: -22px; }
 .wide .live-map-credit { max-width: 34%; right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
@@ -304,9 +309,6 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .dest-note a { color: inherit; }
 
 /* 走行の記録 */
-#rec { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 50px); color: var(--ink2); font-size: 12px; pointer-events: none; }
-#rec b { color: #ff5a4e; font-weight: 600; }
-@media (min-aspect-ratio: 4/3) { #rec { top: calc(env(safe-area-inset-top) + 20px); right: calc(max(16px, env(safe-area-inset-right)) + 48px); } }
 #record[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #ff5a4e; }
 
 /* 画面の撮影とシフトレンジの調査 */
