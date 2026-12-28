@@ -21,36 +21,36 @@ function setup() {
   return { on, area, ev, click, get m() { return m; }, get opened() { return opened; }, idle: () => new Promise((r) => setTimeout(r, 20)) };
 }
 
-test('上へのスワイプで指についてきて開き、下で閉じる。タップとは区別する', async () => {
+test('下へのスワイプで指についてきて開き、上で閉じる。タップとは区別する', async () => {
   const s = setup();
-  s.area.pointerdown(s.ev(0, 300, 0));
-  s.on.pointermove(s.ev(0, 295, 50));
+  s.area.pointerdown(s.ev(0, 100, 0));
+  s.on.pointermove(s.ev(0, 105, 50));
   assert.equal(s.m, 0); // わずかな動きでは動かない
-  s.on.pointermove(s.ev(2, 240, 400));
+  s.on.pointermove(s.ev(2, 160, 400));
   assert.equal(s.m, 0.6);
-  s.on.pointerup(s.ev(2, 240, 700));
+  s.on.pointerup(s.ev(2, 160, 700));
   assert.equal(s.click(), true);
   await s.idle();
   assert.deepEqual([s.m, s.opened], [1, 1]);
-  s.area.pointerdown(s.ev(0, 100, 1000));
-  s.on.pointermove(s.ev(0, 130, 1030));
-  s.on.pointerup(s.ev(0, 130, 1035));
+  s.area.pointerdown(s.ev(0, 300, 1000));
+  s.on.pointermove(s.ev(0, 270, 1030));
+  s.on.pointerup(s.ev(0, 270, 1035));
   await s.idle();
   assert.equal(s.m, 0);
-  s.area.pointerdown(s.ev(0, 100, 2000));
-  s.on.pointerup(s.ev(0, 100, 2050));
+  s.area.pointerdown(s.ev(0, 300, 2000));
+  s.on.pointerup(s.ev(0, 300, 2050));
   assert.equal(s.click(), false);
 });
 
 test('横の動きと、途中で中断された動きでは切り替わらない', async () => {
   const s = setup();
-  s.area.pointerdown(s.ev(0, 300, 0));
-  s.on.pointermove(s.ev(40, 290, 50));
-  s.on.pointermove(s.ev(40, 100, 90));
+  s.area.pointerdown(s.ev(0, 100, 0));
+  s.on.pointermove(s.ev(40, 110, 50));
+  s.on.pointermove(s.ev(40, 300, 90));
   assert.equal(s.m, 0);
-  s.area.pointerdown(s.ev(0, 300, 1000));
-  s.on.pointermove(s.ev(0, 280, 1500));
-  s.on.pointercancel(s.ev(0, 280, 1800));
+  s.area.pointerdown(s.ev(0, 100, 1000));
+  s.on.pointermove(s.ev(0, 120, 1500));
+  s.on.pointercancel(s.ev(0, 120, 1800));
   await s.idle();
   assert.equal(s.m, 0);
 });

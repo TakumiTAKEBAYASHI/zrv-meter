@@ -477,7 +477,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       for (const f of squeezes) f(m);
       const gone = m ? Math.max(0, 1 - m * 1.6) : '';
       for (const g of [upper, lower]) { g.style.opacity = gone; g.style.visibility = gone === 0 ? 'hidden' : ''; }
-      upper.setAttribute('transform', `translate(0 ${-160 * m})`);
+      upper.setAttribute('transform', `translate(0 ${100 * m})`);
       showBand(m);
       lower.classList.toggle('covered', m > 0);
       map.box.style.opacity = m ? m : '';

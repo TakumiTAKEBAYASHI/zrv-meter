@@ -1,8 +1,8 @@
-// 上下のスワイプで 0（閉）〜1（開）を動かす。指についてきて、離すと近いほうか、はじいた向きへ進む
+// 上下のスワイプで 0（閉）〜1（開）を動かす。下で開き、上で閉じる。指についてきて、離すと近いほうか、はじいた向きへ進む
 const DRAG = 12; // これより動いたらスワイプとみなす（px）
 const FLICK = 0.35; // px/ms
 
-// 離したときに開くか。m: 今の開き具合、v: 上向きの速さ（px/ms）
+// 離したときに開くか。m: 今の開き具合、v: 下向きの速さ（px/ms）
 export const settle = (m, v) => (Math.abs(v) > FLICK ? v > 0 : m > 0.5);
 
 // range: 0から1までに必要な指の移動量（px）を返す関数
@@ -28,7 +28,7 @@ export function slide(area, { get, set, range, still, store, opened }) {
   });
   addEventListener('pointermove', (e) => {
     if (e.pointerId !== from?.id) return;
-    const dy = from.y - e.clientY;
+    const dy = e.clientY - from.y;
     if (!from.on) {
       if (Math.hypot(dy, e.clientX - from.x) < DRAG) return;
       if (Math.abs(e.clientX - from.x) > Math.abs(dy)) { from = null; return; } // 横の動き
@@ -46,7 +46,7 @@ export function slide(area, { get, set, range, still, store, opened }) {
     from = null;
     if (!on) return;
     const [t, y] = trail[0], [t2, y2] = trail.at(-1);
-    const open = settle(get(), e.timeStamp - t2 > 100 ? 0 : (y - y2) / Math.max(1, t2 - t));
+    const open = settle(get(), e.timeStamp - t2 > 100 ? 0 : (y2 - y) / Math.max(1, t2 - t));
     if (open) opened();
     go(open ? 1 : 0);
   };
