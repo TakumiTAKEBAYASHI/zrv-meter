@@ -129,7 +129,7 @@ export class HeadingLearner {
 }
 
 const vec = (v) => (v && v.x != null && v.y != null && v.z != null ? [v.x, v.y, v.z] : null);
-const angle = () => {
+export const angle = () => {
   const a = window.orientation ?? screen.orientation?.angle ?? 0;
   return a === 270 ? -90 : a;
 };

@@ -3,8 +3,9 @@ import { METRICS, enginePowerMethod, lampsFrom, toDisplay } from './metrics.js';
 import { PIDS, formatPid, hex2, RANGE, RANGE_NAMES } from './pids.js';
 import { ElmSession, Obd } from './elm.js';
 import { BleTransport } from './ble.js';
-import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
-import { GSensor } from './gforce.js';
+import { DemoGps, DemoTransport, demoG, demoLamps, demoRoute, demoTires } from './demo.js';
+import { GSensor, angle } from './gforce.js';
+import { ArView } from './ar.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
 import { LogStore, Recorder } from './recorder.js';
@@ -152,6 +153,11 @@ async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
 }
 
+function letSleep() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+}
+
 // t: このセッションが使う接続。途中で切断されたら結果を捨てる
 async function startSession(t) {
   const check = () => { if (!wanted || transport !== t) throw new Error('接続を中止しました'); };
@@ -267,8 +273,7 @@ function disconnect() {
   poller = null;
   transport = null;
   obd = null;
-  wakeLock?.release().catch(() => {});
-  wakeLock = null;
+  if (!ar.on) letSleep();
   status('idle', '未接続（右上の ≡ から接続）');
   buttons();
 }
@@ -310,7 +315,7 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
-  $('info').textContent, sensor.info(), ...scanResult, probeReport, '', logText(),
+  $('info').textContent, sensor.info(), ar.info(), ...scanResult, probeReport, '', logText(),
 ].join('\n');
 
 // ---- シフトレンジ・ランプの読み取り方を調べる ----
@@ -420,7 +425,7 @@ let watchId = null, demoGps = null, demoFixAt = 0, gpsProblem = '';
 const gpsError = (e) => {
   if (e.code !== 1) return; // 一時的に測れないだけなら、待てば戻る
   gpsProblem = 'GPSなし';
-  $('message').textContent = `位置情報が許可されていないため、${recOn ? '地図なしで記録します' : '地図を表示できません'}。iPhoneの設定で、このブラウザの位置情報を許可してください。`;
+  $('message').textContent = `位置情報が許可されていないため、${recOn ? '地図なしで記録します' : '地図や道の案内を表示できません'}。iPhoneの設定で、このブラウザの位置情報を許可してください。`;
 };
 function onFix(coords, now, age) {
   gpsProblem = '';
@@ -429,14 +434,14 @@ function onFix(coords, now, age) {
 }
 function locate() {
   const now = Date.now();
-  const need = !!poller && wanted && (!!recorder.trip || mapShown());
+  const need = ar.on || (!!poller && wanted && (!!recorder.trip || mapShown()));
   if (!need) {
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     if (watchId != null || demoGps) follower.reset();
     watchId = demoGps = null;
     return;
   }
-  if (isDemo) {
+  if (isDemo && transport) {
     demoGps ??= new DemoGps();
     const p = now - demoFixAt >= 1000 && demoGps.at(now - transport.start);
     if (p) { demoFixAt = now; onFix(p, now, 0); }
@@ -518,25 +523,57 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) voice
 showVoice();
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
-const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
+const mapShown = () => mapPage && !ar.on && !document.hidden && $('cluster').getClientRects().length > 0;
 function drawMap() {
   requestAnimationFrame(drawMap);
   const show = !!poller && wanted && mapShown();
   $('live-map').classList.toggle('on', show);
   $('cluster').classList.toggle('map-on', show);
-  if (!poller || (watchId == null && !demoGps && !gpsProblem)) return;
+  if (!(poller || ar.on) || (watchId == null && !demoGps && !gpsProblem)) return;
   const now = Date.now();
   if (now - turnAt >= 200) {
     turnAt = now;
     follower.turn(demoGps ? demoGps.turn(now - transport.start) : sensor.takeTurn('map'), now);
   }
-  const kmh = poller.get(0x0d, now);
+  const kmh = poller?.get(0x0d, now) ?? null;
   const at = hereNow = follower.step(kmh, now);
+  if (ar.on) { drawAr(at, kmh, now); return; }
   if (!show) return;
   const left = guide.update(at, now, !isDemo); // デモは同じ道を回り続けるので、引き直さない
   voice.update(guide.route, left?.next, kmh, now);
   liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now, left ? { ...left, time: left.s == null ? '' : minutesText(left.s) } : null, guide.problem || (guide.busy ? 'ルートを計算中…' : ''));
 }
+
+// ---- カメラでナビ ----
+const ar = new ArView($('ar'), {
+  up: () => sensor.refUp, yaw: () => sensor.heading.yaw, angle,
+  locked: () => dest.locked(), // 向き合わせは停車中だけ
+  shoot: () => shoot($('ar')),
+  closed: () => { voice.stop(); if (!wanted) letSleep(); },
+});
+let demoGuide = null;
+// デモでルートがないときは、デモの道を案内する
+function demoWay() {
+  if (demoGuide && !demoGuide.arrived) return demoGuide;
+  const route = demoRoute(), [lon, lat] = route.points.at(-1);
+  demoGuide = Object.assign(new RouteGuide(() => {}), { dest: { name: 'デモの目的地', lat, lon }, key: 'demo', route });
+  return demoGuide;
+}
+function drawAr(at, kmh, now) {
+  const way = isDemo && transport && !guide.route ? demoWay() : guide;
+  const left = way.update(at, now, !isDemo);
+  voice.update(way.route, left?.next, kmh, now);
+  const note = gpsProblem ? '位置情報を使えません' : !way.dest ? '' : !way.key ? 'ルートのキーがないため、目的地の方向だけを表示します。' : way.problem || (way.busy ? 'ルートを計算中…' : '');
+  ar.draw({
+    at, kmh: kmh ?? (follower.gpsSpeed == null ? null : follower.gpsSpeed * 3.6), route: way.route, left, dest: way.dest, note, credit: way === guide ? `${ROUTE_CREDIT} | © OpenStreetMap contributors` : '',
+    time: left?.s == null ? '' : minutesText(left.s),
+  }, now);
+}
+$('ar-open').onclick = () => {
+  sensor.start(); // カメラの傾きに使う。許可はタップの中でしか求められない
+  ar.open();
+  if (!wakeLock) keepAwake();
+};
 
 // ---- 走行の記録 ----
 const REC = 'zrv-record';
@@ -629,7 +666,7 @@ $('connect').onclick = () => {
   }
   connect(new BleTransport(log, config.extraServices), false);
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (wanted || ar.on)) keepAwake(); });
 
 // ---- 右上のメニュー ----
 function menu(open) {
