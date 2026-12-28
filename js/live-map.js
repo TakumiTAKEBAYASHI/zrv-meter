@@ -7,18 +7,9 @@ import { isNear, turnDistance, turnPath } from './turns.js';
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
 const RETRY_MS = 10000;
-// 広げた地図の上端を、赤い線の形に沿って背景へ溶け込ませる。線の形を少しずつ下げて薄く重ねる（座標はメーターと同じ縮尺で、上端が0）
-function fade(depth = 90, steps = 36) {
-  const clear = (i) => { const t = i / steps; return t * t * (3 - 2 * t); }; // i 枚目より下に残る地図の明るさ
-  const layers = Array.from({ length: steps }, (_, i) => {
-    const y = (v) => (1 + v + (depth * (i + 1)) / steps).toFixed(1);
-    const keep = clear(i) / clear(i + 1);
-    return `<path fill-opacity="${(1 - keep).toFixed(4)}" d="M-1500,-20V${y(0)}H350Q368,${y(0)} 382,${y(2.4)}L440,${y(13.2)}Q456,${y(16.4)} 478,${y(16.4)}H522Q544,${y(16.4)} 560,${y(13.2)}L618,${y(2.4)}Q632,${y(0)} 650,${y(0)}H2500V-20Z"/>`;
-  });
-  return `<svg class="live-map-fade" viewBox="0 0 1000 120" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${layers.join('')}</svg>`;
-}
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
-const NORTH = 'zrv-map-north';
+const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d';
+const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
 const line = (points) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points ?? [] } });
@@ -34,13 +25,14 @@ export class LiveMap {
   // hold: (場所) => {}。地図を長押しした
   constructor(box, hold) {
     this.box = box;
-    box.innerHTML = `<div class="live-map-canvas"></div>${fade()}
+    box.innerHTML = `<div class="live-map-canvas"></div><div class="live-map-haze"></div>
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
       <svg class="live-map-here" viewBox="-16 -16 32 32"><path d="M0,-13L9,10L0,5L-9,10Z"/></svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
+      <button class="live-map-tilt" aria-label="地図の見え方"><span></span></button>
       <button class="live-map-voice" aria-label="音声案内"><svg viewBox="-16 -16 32 32"><circle r="15"/><path d="M-9,-3H-5L0,-8V8L-5,3H-9Z" class="box"/><path d="M4,-4Q7,0 4,4M7,-7Q12,0 7,7" class="wave"/><path d="M4,-4L11,4M11,-4L4,4" class="mute"/></svg></button>`;
     this.here = box.querySelector('.live-map-here');
     this.text = box.querySelector('.live-map-text');
@@ -60,13 +52,26 @@ export class LiveMap {
     this.retryAt = 0;
     this.north = false;
     try { this.north = localStorage.getItem(NORTH) === 'on'; } catch { /* 毎回、進行方向が上から始まる */ }
-    this.button.setAttribute('aria-pressed', this.north);
+    this.tilt = true; // 広げた地図を3Dにするか。北が上のときは、いつも真上から
+    try { this.tilt = localStorage.getItem(TILT) !== 'off'; } catch { /* 毎回3Dから始まる */ }
+    this.pitch = 0;
+    this.tiltButton = box.querySelector('.live-map-tilt');
+    this.#view();
     this.button.onclick = (e) => {
       e.stopPropagation(); // ページの切り替えやメニューを動かさない
-      this.north = !this.north;
-      this.button.setAttribute('aria-pressed', this.north);
-      try { localStorage.setItem(NORTH, this.north ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+      this.#view(!this.north, this.tilt);
     };
+    this.tiltButton.onclick = (e) => {
+      e.stopPropagation();
+      if (this.north) this.#view(false, true); else this.#view(false, !this.tilt);
+    };
+  }
+
+  #view(north = this.north, tilt = this.tilt) {
+    Object.assign(this, { north, tilt });
+    this.button.setAttribute('aria-pressed', north);
+    this.tiltButton.firstChild.textContent = tilt && !north ? '3D' : '2D'; // 今の見え方
+    try { localStorage.setItem(NORTH, north ? 'on' : 'off'); localStorage.setItem(TILT, tilt ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
   }
 
   #hold(hold) {
@@ -109,6 +114,7 @@ export class LiveMap {
     if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
     if (this.chip.children[2].textContent !== name) this.chip.children[2].textContent = name;
     this.chip.firstChild.firstChild.setAttribute('transform', `rotate(${deg - this.bearing})`);
+    if (this.pitch > 1 && m > 200 && Math.abs(wrap(deg - this.bearing)) > 90) return; // 傾けた地図では、後ろの場所を正しく投影できない
     const p = this.map.project([dest.lon, dest.lat]);
     if (m > 50000 || p.x < 0 || p.y < 0 || p.x > this.box.clientWidth || p.y > this.box.clientHeight + 30) return;
     this.pin.style.display = '';
@@ -176,15 +182,19 @@ export class LiveMap {
     this.bearing += wrap(want - this.bearing) * (1 - Math.exp(-dt / 0.25));
     this.zoom ??= zoomFor(kmh);
     this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / 1.5));
-    const top = this.north ? 0 : this.box.clientHeight * 0.36; // 進行方向が上のときは、前を広く見せる
-    const key = [at.lat.toFixed(6), at.lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), top].join();
+    const wide = this.box.classList.contains('wide'), bottom = parseFloat(this.box.style.getPropertyValue('--band')) || 0;
+    const top = this.north ? 0 : (this.box.clientHeight - bottom) * (wide ? 0.46 : 0.36); // 進行方向が上のときは、前を広く見せる
+    const pitch = wide && this.tilt && !this.north ? PITCH : 0;
+    this.pitch = Math.abs(pitch - this.pitch) < 0.2 || !wide ? pitch : this.pitch + (pitch - this.pitch) * (1 - Math.exp(-dt / 0.2));
+    this.box.classList.toggle('tilted', pitch > 0);
+    const key = [at.lat.toFixed(6), at.lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), this.pitch.toFixed(1), top, bottom].join();
     if (key !== this.key) { // 停車中は描き直さない
       this.key = key;
-      this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, padding: { top, bottom: 0, left: 0, right: 0 } });
+      this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
     }
     this.#drawDest(at, left, routeNote);
     this.#drawTurn(this.dest ? left?.next : null, kmh);
-    this.here.style.top = `calc(50% + ${top / 2}px)`;
+    this.here.style.top = `calc(50% + ${(top - bottom) / 2}px)`;
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);
     this.needle.setAttribute('transform', `rotate(${-this.bearing})`);
