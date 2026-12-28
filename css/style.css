@@ -291,7 +291,8 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-here path { fill: #ffe629; stroke: #101318; stroke-width: 2; stroke-linejoin: round; }
 .live-map-here.lost path { fill: #aeb7c2; }
 .live-map-text { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; font-size: 14px; color: var(--ink); }
-.live-map-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 0 4px; font-size: 7.5px; line-height: 11px; text-align: right; color: #c4cad2; background: rgba(12, 15, 20, .7); }
+.live-map-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 0 4px; font-size: 7.5px; line-height: 11px; text-align: right; color: #dde3ea; text-shadow: 0 0 2px #0c0f14, 0 0 2px #0c0f14, 0 0 3px #0c0f14; }
+#live-map[data-theme="light"] .live-map-credit { color: #1d2530; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 .live-map-north { position: absolute; top: 0; left: 0; width: 44px; min-height: 44px; height: 44px; padding: 8px; background: none; }
 .live-map-north svg { display: block; width: 28px; height: 28px; }
 .live-map-north circle { fill: #0c0f14; fill-opacity: .75; }

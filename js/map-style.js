@@ -1,5 +1,5 @@
 // 地図の配色（暗い・中間・明るい）。データは OpenFreeMap（OpenMapTiles 形式）
-export const CREDIT = 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
+export const CREDIT = '© OpenMapTiles Data from OpenStreetMap'; // OpenFreeMap の名前は任意（診断画面には載せている）
 const FONT = ['Noto Sans Regular'];
 const name = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
 const width = (...stops) => ['interpolate', ['exponential', 1.4], ['zoom'], ...stops];
