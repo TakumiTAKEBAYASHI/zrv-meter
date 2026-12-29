@@ -142,20 +142,39 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .glow-in { stop-color: var(--glow-in); transition: stop-color .4s; }
 .glow-mid { stop-color: var(--glow-mid); transition: stop-color .4s; }
 /* 2つの円のデザイン（js/dials.js） */
-.dials-rim { fill: none; stroke: #39414d; stroke-width: 1.5; }
-.dials-track, .dials-red, .dials-rpm, .dials-speed, .dials-drive, .dials-charge, .dials-charge-track { fill: none; stroke-width: 12; }
-.dials-track { stroke: #20252e; }
-.dials-red { stroke: #a3231b; }
-.dials-rpm, .dials-speed { stroke: #e9edf2; }
-.dials-drive { stroke: #3f9bff; }
-.dials-charge { stroke: #2fd98c; }
-.dials-charge-track { stroke: #12352a; }
+.dials { --tail: #bfe0ff; --base: #5f8fc4; }
+.dials-left.hot { --tail: #ff6a55; --base: #c0392c; }
+.dials > path, .dials-left > path { fill: none; }
+.dials-bed { stroke-width: 68; }
+.dials-bed-hot { opacity: 0; transition: opacity .25s; }
+.dials-left.hot .dials-bed-hot { opacity: 1; }
+.dials-rim { stroke: url(#dials-metal); stroke-width: 3; }
+.dials-rim.thin { stroke-width: 1.5; opacity: .7; }
+.dials-track, .dials-red, .dials-base, .dials-tail, .dials-drive, .dials-charge, .dials-charge-track, .dials-level { stroke-width: 12; }
+.dials-track { stroke: #1a212c; }
+.dials-red { stroke: #b3261c; }
+.dials-base { stroke: var(--base); stroke-opacity: .55; }
+.dials-tail { stroke: var(--tail); stroke-opacity: .075; }
+.dials-drive { stroke: url(#dials-power); }
+.dials-charge { stroke: #2fe08f; }
+.dials-charge-track { stroke: #10372a; }
+.dials-gap { stroke: #050506; stroke-width: 2; }
+.dials .tick { stroke: #8fa0b5; }
+.dials .tick.major { stroke: #fff; }
 .dials .tick.hot { stroke: #ff6a5e; }
-.dials-needle { fill: #ffe629; }
-.dials-hub { fill: #1b2028; stroke: #59626f; stroke-width: 2; }
-.dials-level { fill: #e9edf2; }
-.dials-level.warn { fill: #ff3b30; }
-#cluster-svg .dials-kmh { font-size: 29px; font-weight: 500; }
+#cluster-svg .dials-needle { fill: #ffe629; }
+#cluster-svg .dials-halo { fill: #ffd400; fill-opacity: .07; }
+.dials-level.soc { stroke: #27b4ff; }
+.dials-level.fuelLevel { stroke: #e9edf2; }
+.dials-level.warn { stroke: #ff3b30; }
+#cluster-svg .dials-num { fill: #8593a6; font-size: 29px; font-weight: 600; font-style: italic; transition: fill .2s; }
+#cluster-svg .dials-num.long { font-size: 24px; }
+#cluster-svg .dials-num.lit { fill: #fff; }
+#cluster-svg .dials-num.hot { fill: #d4564b; }
+#cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
+#cluster-svg .dials-big { font-style: italic; }
+#cluster-svg .dials-big .tiny, #cluster-svg .dials-big .small { font-style: normal; font-weight: 400; fill: var(--ink2); }
+#cluster-svg .dials-green { fill: #2fe08f; }
 .flow-body { fill: none; stroke: #4a515c; stroke-width: 1.5; }
 .flow path { stroke-linejoin: round; }
 .pipe, .stream { fill: none; stroke-width: 7; stroke: #2b313b; }

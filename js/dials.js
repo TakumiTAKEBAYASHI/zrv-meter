@@ -1,4 +1,4 @@
-// 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 車速の針
+// 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 外側が車速、内側が電池と燃料
 import { RANGE_NAMES } from './pids.js';
 
 const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 112, SWEEP = 135; // 真上から左右に135度ずつ
@@ -16,81 +16,132 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数。{ node, move(dt) } を返す
+const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
+const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
+
+const DEFS = (S) => {
+  const defs = S('defs');
+  const gradient = (tag, id, attrs, stops) => {
+    const g = S(tag, { id, gradientUnits: 'userSpaceOnUse', ...attrs });
+    for (const [offset, color, opacity = 1] of stops) g.append(S('stop', { offset, 'stop-color': color, 'stop-opacity': opacity }));
+    defs.append(g);
+  };
+  for (const [id, cx, color] of [['dials-bed-l', LEFT, '#1d5fae'], ['dials-bed-r', RIGHT, '#1d5fae'], ['dials-bed-hot', LEFT, '#d2261a']]) {
+    gradient('radialGradient', id, { cx, cy: Y, r: OUT }, [[0.62, color, 0], [0.85, color, 0.16], [1, color, 0.6]]);
+  }
+  gradient('linearGradient', 'dials-metal', { x1: 0, x2: 0, y1: Y - OUT - 12, y2: Y + OUT * 0.75 }, [[0, '#ffffff'], [0.3, '#8d9bad'], [0.62, '#4b5766'], [1, '#4b5766', 0]]);
+  gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
+  gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
+  gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
+  return defs;
+};
+
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数。{ node, move(dt, jump) } を返す
 export function buildDials(S, on, c, evMark) {
-  const node = S('g', { class: 'dials' });
-  const add = (...nodes) => node.append(...nodes);
+  const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
+  let into = node;
+  const add = (...nodes) => into.append(...nodes);
   const line = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
   const length = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
-  const ticks = (cx, r, count, major, long, hot = 2) => {
+  const spoke = (cx, r1, r2, t, cls) => { const [x1, y1] = at(cx, r1, t), [x2, y2] = at(cx, r2, t); add(S('line', { x1, y1, x2, y2, class: cls })); };
+  const text = (x, y, cls, value, attrs) => { const n = S('text', { x, y, class: cls, ...attrs }, value); add(n); return n; };
+
+  // 外側の円（回転数と車速で共用）。{ draw(割合) } を返す
+  const gauge = (cx, bed, { marks, minor, names, red = 2, far }) => {
+    add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed', stroke: `url(#${bed})` }));
+    if (red < 1) add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed dials-bed-hot', stroke: 'url(#dials-bed-hot)' }));
+    add(S('path', { d: arc(cx, OUT + 11, 0, 1), class: 'dials-rim' }), S('path', { d: arc(cx, OUT, 0, 1), class: 'dials-track' }));
+    if (red < 1) add(S('path', { d: arc(cx, OUT, red, 1), class: 'dials-red' }));
+    const base = line(arc(cx, OUT, 0, 1), 'dials-base');
+    const tails = Array.from({ length: TAILS }, (_, i) => TAIL * ((i + 1) / TAILS) ** 1.3).map((len) => {
+      const path = S('path', { d: arc(cx, OUT, 0, 1), class: 'dials-tail', pathLength: 1 });
+      path.style.strokeDasharray = `${len} 2`;
+      return { len, path };
+    });
+    add(base, ...tails.map((g) => g.path));
+    const count = marks * minor;
     for (let i = 0; i <= count; i++) {
-      const t = i / count, big = i % major === 0;
-      const [x1, y1] = at(cx, r, t), [x2, y2] = at(cx, r - (big ? long : long / 2), t);
-      add(S('line', { x1, y1, x2, y2, class: `tick${big ? ' major' : ''}${t >= hot ? ' hot' : ''}` }));
+      const t = i / count, big = i % minor === 0;
+      spoke(cx, OUT - 11, OUT - (big ? 26 : 17), t, `tick${big ? ' major' : ''}${t >= red ? ' hot' : ''}`);
     }
+    const labels = names.map((name, i) => {
+      const t = i / marks, [x, y] = at(cx, OUT - far(name), t);
+      return { t, n: text(x, y + 9, `mid dials-num${t >= red ? ' hot' : ''}${name > 99 ? ' long' : ''}`, name), lit: null };
+    });
+    // 針。光は、太さの違う薄い形を重ねる
+    const needle = S('g');
+    const blade = (wide, tip, cls) => S('path', { d: `M${cx - wide},${Y - IN - 15}L${cx - tip},${Y - OUT + 3}H${cx + tip}L${cx + wide},${Y - IN - 15}Z`, class: cls });
+    needle.append(...[14, 12, 10, 8, 6].map((w) => blade(w, w * 0.45, 'dials-halo')), blade(4, 1.6, 'dials-needle'));
+    add(needle);
+    return (t) => {
+      length(base, t);
+      for (const { len, path } of tails) { path.style.strokeDashoffset = len - t; path.style.opacity = t > 0.003 ? '' : 0; }
+      needle.setAttribute('transform', `rotate(${angle(t).toFixed(2)} ${cx} ${Y})`);
+      for (const l of labels) { // 針が通り過ぎた数字を明るくする
+        const lit = t >= l.t - 0.012;
+        if (lit !== l.lit) l.n.classList.toggle('lit', l.lit = lit);
+      }
+    };
   };
-  const label = (cx, r, t, text, cls, drop) => { const [x, y] = at(cx, r, t); add(S('text', { x, y: y + drop, class: `mid ${cls}` }, text)); };
-  // ふちの線。目盛りのある範囲だけに引く
-  for (const [cx, r] of [[LEFT, OUT], [RIGHT, OUT], [LEFT, IN]]) add(S('path', { d: arc(cx, r + 10, 0, 1), class: 'dials-rim' }));
-  // 針。中心から from〜to の範囲に描く
-  const hand = (cx, from, to, wide) => S('path', { d: `M${cx - wide},${Y - from}L${cx - 1.5},${Y - to}H${cx + 1.5}L${cx + wide},${Y - from}Z`, class: 'dials-needle' });
-  const turn = (needle, cx, t) => needle.setAttribute('transform', `rotate(${angle(t).toFixed(2)} ${cx} ${Y})`);
+
+  node.append(DEFS(S), S('ellipse', { cx: 500, cy: 452, rx: 330, ry: 53, fill: 'url(#dials-floor)' }), S('rect', { x: 300, y: 451, width: 400, height: 1.6, fill: 'url(#dials-horizon)' }), left);
 
   // ---- 左の外側: エンジン回転数 ----
+  into = left;
   const { max: rpmMax, redFrom } = c.dialsRpm, red = redFrom / rpmMax, steps = rpmMax / 1000;
-  const rpmLine = line(arc(LEFT, OUT, 0, 1), 'dials-rpm');
-  add(S('path', { d: arc(LEFT, OUT, 0, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, OUT, red, 1), class: 'dials-red' }), rpmLine);
-  ticks(LEFT, OUT - 10, steps * 5, 5, 12, red);
-  for (let i = 0; i <= steps; i++) label(LEFT, OUT - 39, i / steps, i, `num${i / steps >= red ? ' hot' : ''}`, 9);
-  const rpmNeedle = hand(LEFT, IN + 14, OUT - 14, 4.5); // 内側の円にかからない長さ
-  add(rpmNeedle, S('text', { x: LEFT, y: Y + 160, class: 'tiny mid' }, '×1000 rpm'));
+  const drawRpm = gauge(LEFT, 'dials-bed-l', { marks: steps, minor: 5, red, names: Array.from({ length: steps + 1 }, (_, i) => i), far: () => 43 });
+  text(LEFT, Y + 158, 'tiny mid', '×1000 rpm');
 
-  // ---- 左の内側: システム出力 ----
-  const zero = -CHARGE / (100 - CHARGE), scale = (p) => (p - CHARGE) / (100 - CHARGE);
+  // ---- 左の内側: システム出力。4%ごとに区切る ----
+  into = node;
+  const span = 100 - CHARGE, scale = (p) => (p - CHARGE) / span, zero = scale(0);
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
-  add(S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
+  add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
+  for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
   for (const p of [0, 50, 100]) {
-    const [x1, y1] = at(LEFT, IN + 7, scale(p)), [x2, y2] = at(LEFT, IN - 11, scale(p));
-    add(S('line', { x1, y1, x2, y2, class: 'tick major' }));
-    label(LEFT, IN - 27, scale(p), p, 'tiny', 6);
+    spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
+    const [x, y] = at(LEFT, IN - 28, scale(p));
+    text(x, y + 6, 'tiny mid', p);
   }
-  const percent = S('text', { x: LEFT, y: Y + 22, class: 'value mid', 'font-size': 56 });
-  const number = S('tspan'), sign = S('tspan', { class: 'small', dx: 3 }, '%');
-  percent.append(number, sign);
-  const caption = S('text', { x: LEFT, y: Y + 50, class: 'tiny mid' }, 'システム出力');
-  add(percent, caption);
-  add(S('text', { x: LEFT - 45, y: Y + 78, class: 'tiny mid' }, '充電'));
+  const percent = text(LEFT, Y + 20, 'value mid dials-big', null, { 'font-size': 62 });
+  const number = S('tspan');
+  percent.append(number, S('tspan', { class: 'small', dx: 4 }, '%'));
+  text(LEFT, Y + 47, 'tiny mid', 'システム出力');
+  text(LEFT - 45, Y + 78, 'tiny mid dials-green', '充電');
 
-  // ---- 右: 車速 ----
-  const count = c.speedMax / 20;
-  const speedLine = line(arc(RIGHT, OUT, 0, 1), 'dials-speed');
-  add(S('path', { d: arc(RIGHT, OUT, 0, 1), class: 'dials-track' }), speedLine);
-  ticks(RIGHT, OUT - 10, count * 4, 4, 14);
-  for (let i = 0; i <= count; i++) label(RIGHT, OUT - (i < 5 ? 45 : 51), i / count, i * 20, 'dials-kmh', 10);
-  const speedNeedle = hand(RIGHT, 0, OUT - 14, 4.5);
-  add(speedNeedle, S('circle', { cx: RIGHT, cy: Y, r: 21, class: 'dials-hub' }), S('text', { x: RIGHT, y: Y + 98, class: 'unit mid' }, 'km/h'));
+  // ---- 右の外側: 車速 ----
+  const marks = c.speedMax / 20;
+  const drawSpeed = gauge(RIGHT, 'dials-bed-r', { marks, minor: 4, names: Array.from({ length: marks + 1 }, (_, i) => i * 20), far: (v) => (v < 100 ? 46 : 48) });
+  text(RIGHT, Y + 158, 'tiny mid', 'km/h');
 
-  // ---- 中央: EVマーク・シフトレンジ・電池・燃料 ----
+  // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
+  add(S('path', { d: arc(RIGHT, IN + 11, 0, 1), class: 'dials-rim thin' }));
+  for (const [id, name, side, low] of [['soc', '電池', -1, -1], ['fuelLevel', '燃料', 1, 12]]) {
+    const from = side < 0 ? 0 : 1, to = 0.5 + side * 0.02, d = arc(RIGHT, IN, from, to);
+    const level = line(d, `dials-level ${id}`);
+    add(S('path', { d, class: 'dials-track' }), level);
+    for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
+    const x = RIGHT + side * 42;
+    text(x, Y - 14, 'tiny mid', name);
+    const value = text(x, Y + 18, 'value mid dials-big', null, { 'font-size': 32 }), digits = S('tspan');
+    value.append(digits, S('tspan', { class: 'tiny', dx: 2 }, '%'));
+    on(id, (v, raw) => {
+      digits.textContent = v.text;
+      length(level, (raw ?? 0) / 100);
+      level.classList.toggle('warn', raw != null && raw <= low);
+    });
+  }
+  add(S('rect', { x: RIGHT - 0.75, y: Y - 34, width: 1.5, height: 62, fill: 'url(#sep)' }));
+
+  // ---- 中央: EVマークとシフトレンジ ----
   const ev = evMark();
-  ev.setAttribute('transform', 'translate(463 62) scale(.072)');
+  ev.setAttribute('transform', 'translate(461 92) scale(.075)');
   const range = S('g', { class: 'range', role: 'img' });
   const mark = S('rect', { y: 208, width: 30, height: 36, rx: 6, class: 'range-now' });
   const letters = RANGE_NAMES.map((n, i) => S('text', { x: 452 + i * 32, y: 236, class: 'mid' }, n));
   range.append(mark, ...letters);
   range.style.display = 'none';
   add(ev, range);
-  for (const [id, name, y, low] of [['soc', '電池', 392, -1], ['fuelLevel', '燃料', 440, 12]]) {
-    const value = S('text', { x: 570, y, class: 'value end', 'font-size': 24 });
-    const bar = S('rect', { x: 430, y: y + 9, width: 140, height: 6, rx: 3, class: 'dials-level' });
-    bar.style.transformOrigin = '430px 0';
-    add(S('text', { x: 430, y, class: 'tiny' }, name), value, S('rect', { x: 430, y: y + 9, width: 140, height: 6, rx: 3, class: 'groove' }), bar);
-    on(id, (d, raw) => {
-      value.textContent = `${d.text}${d.unit}`;
-      bar.style.transform = `scaleX(${clamp((raw ?? 0) / 100)})`;
-      bar.classList.toggle('warn', raw != null && raw <= low);
-    });
-  }
-
   on('shiftRange', (_, raw) => {
     range.style.display = raw == null ? 'none' : '';
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
@@ -100,14 +151,23 @@ export function buildDials(S, on, c, evMark) {
   });
 
   // 受信の間を補って、なめらかに動かす
-  let kmh = 0;
+  let kmh = null, lostAt = -Infinity, sweep = 0;
   const ease = (draw) => ({ goal: 0, now: NaN, draw });
   const hands = {
-    rpm: ease((t) => { length(rpmLine, t); turn(rpmNeedle, LEFT, t); }),
-    speed: ease((t) => { length(speedLine, t); turn(speedNeedle, RIGHT, t); }),
+    rpm: ease((t) => { drawRpm(t); left.classList.toggle('hot', t >= red); }),
+    speed: ease(drawSpeed),
     share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); }),
   };
-  on('speed', (_, raw) => { kmh = raw; hands.speed.goal = clamp((raw ?? 0) / c.speedMax); });
+  on('speed', (_, raw) => {
+    const now = performance.now();
+    if (raw == null) { if (kmh != null) lostAt = now; } else {
+      // 停車中につながったときだけ、針を一度振り切って見せる。走行中は、うその値になるのでしない
+      if (kmh == null && raw === 0 && now - lostAt > LOST_MS) sweep = SWEEP_MS;
+      if (raw > 0) sweep = 0;
+    }
+    kmh = raw;
+    hands.speed.goal = clamp((raw ?? 0) / c.speedMax);
+  });
   on('rpm', (_, raw) => {
     hands.rpm.goal = clamp((raw ?? 0) / rpmMax);
     ev.style.display = raw === 0 ? '' : 'none';
@@ -118,10 +178,13 @@ export function buildDials(S, on, c, evMark) {
     number.textContent = p == null ? '--' : String(Math.round(p)).replace(/^-0$/, '0');
   });
   const move = (dt, jump) => {
+    if (node.style.display === 'none') return; // 見えていない間は描かない
+    sweep = jump ? 0 : Math.max(0, sweep - dt);
     for (const h of Object.values(hands)) {
-      if (h.now === h.goal) continue;
-      const next = h.now + (h.goal - h.now) * (1 - Math.exp(-dt / 110));
-      h.now = jump || !(Math.abs(h.goal - next) > 0.0005) ? h.goal : next;
+      const goal = sweep && h !== hands.share ? 1 : h.goal;
+      if (h.now === goal) continue;
+      const next = h.now + (goal - h.now) * (1 - Math.exp(-dt / (sweep ? 160 : 110)));
+      h.now = jump || !(Math.abs(goal - next) > 0.0005) ? goal : next;
       h.draw(h.now);
     }
   };
