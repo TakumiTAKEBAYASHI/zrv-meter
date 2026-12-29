@@ -4,6 +4,7 @@ import { CREDIT, THEMES, mapStyle } from './map-style.js';
 import { distanceText, toward } from './places.js';
 import { themeAt } from './sun.js';
 import { RoadPanel } from './highway-panel.js';
+import { onBand } from './slide.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
@@ -20,6 +21,7 @@ const LIB = new URL('../vendor/maplibre/', import.meta.url);
 const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color';
 const COLORS = ['auto', 'light', 'dusk', 'dark'];
 const SUN_MS = 60000; // 自動のとき、色を見直す間隔
+const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -40,6 +42,8 @@ export class LiveMap {
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
+      <i class="live-map-grip"></i>
+      <button class="live-map-back" hidden><svg viewBox="-12 -12 24 24"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg>現在地</button>
       <svg class="live-map-here" viewBox="-24 -24 48 48">${HERE}</svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <div class="live-map-road" role="button" tabindex="0" aria-label="この先の施設" aria-expanded="false" hidden><p><b></b><span></span></p><ol></ol></div>
@@ -58,7 +62,11 @@ export class LiveMap {
     this.turn = box.querySelector('.live-map-turn');
     this.turnShown = '';
     this.#drawTurn(null);
+    this.pan = null; // 指で動かしている間の { lon, lat, bearing, at: 最後に触った時刻, back: 自車へ戻る途中か }
+    this.backButton = box.querySelector('.live-map-back');
+    this.backButton.onclick = (e) => { e.stopPropagation(); this.#back(); };
     this.#hold(hold);
+    this.#drag();
     this.map = null;
     this.zoom = null;
     this.bearing = 0;
@@ -109,9 +117,73 @@ export class LiveMap {
 
   #view(north = this.north, tilt = this.tilt) {
     Object.assign(this, { north, tilt });
+    if (this.pan) this.pan.bearing = north ? 0 : this.last?.heading ?? 0;
     this.button.setAttribute('aria-pressed', north);
     this.tiltButton.firstChild.textContent = tilt && !north ? '3D' : '2D'; // 今の見え方
     try { localStorage.setItem(NORTH, north ? 'on' : 'off'); localStorage.setItem(TILT, tilt ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+  }
+
+  // 広げた地図の、下の帯より上に触ったか（指で地図を動かすところ）。それ以外は、画面を切り替えるスワイプに使う
+  onMap(e) {
+    return !!this.map && !!this.last && this.box.classList.contains('on') && Number(this.box.style.opacity) === 1 && !onBand(this.box, e.clientX, e.clientY);
+  }
+
+  #band() { return parseFloat(this.box.style.getPropertyValue('--band')) || 0; }
+
+  #drag() {
+    let from = null;
+    this.box.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button) return;
+      from = this.onMap(e) && !e.target.closest('button, .live-map-road') ? { id: e.pointerId, x: e.clientX, y: e.clientY, on: false } : null;
+    });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerId !== from?.id) return;
+      if (!from.on) {
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10) return;
+        from.on = true;
+        const c = this.map.getCenter();
+        this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing, at: 0, back: false };
+        this.backButton.hidden = false;
+      }
+      if (!this.pan) return;
+      // 触った地点が、指の下に残るように動かす
+      const r = this.box.getBoundingClientRect(), spot = (x, y) => this.map.unproject([x - r.left, y - r.top]);
+      const a = spot(from.x, from.y), b = spot(e.clientX, e.clientY);
+      Object.assign(this.pan, { lon: this.pan.lon + a.lng - b.lng, lat: Math.max(-85, Math.min(85, this.pan.lat + a.lat - b.lat)), at: Date.now(), back: false });
+      this.backButton.hidden = false;
+      from.x = e.clientX;
+      from.y = e.clientY;
+      this.#camera(this.last);
+    });
+    const end = (e) => { if (e.pointerId === from?.id) from = null; };
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  }
+
+  #back() {
+    this.backButton.hidden = true;
+    if (!this.pan || this.pan.back) return;
+    Object.assign(this.pan, { back: true, dLon: this.pan.lon - this.last.lon, dLat: this.pan.lat - this.last.lat });
+  }
+
+  // 地図の中での位置（px）。傾けた地図で後ろにあり、正しく投影できない場所は null
+  #spot(lon, lat) {
+    const p = this.map.project([lon, lat]), q = this.map.unproject(p);
+    return Math.hypot(q.lng - lon, q.lat - lat) < 1e-3 + Math.hypot(lon - this.map.getCenter().lng, lat - this.map.getCenter().lat) * 0.01 ? p : null;
+  }
+
+  #camera(at) {
+    const { lon, lat } = this.pan ?? at, { top, bottom } = this.pad;
+    const key = [lat.toFixed(6), lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), this.pitch.toFixed(1), top, bottom].join();
+    if (key !== this.key) { // 停車中は描き直さない
+      this.key = key;
+      this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
+    }
+    const p = this.pan && this.#spot(at.lon, at.lat);
+    this.here.style.display = this.pan && !p ? 'none' : '';
+    this.here.style.left = p ? `${p.x}px` : '';
+    this.here.style.top = p ? `${p.y}px` : `calc(50% + ${(top - bottom) / 2}px)`;
+    this.#drawPin(at);
   }
 
   #hold(hold) {
@@ -146,7 +218,6 @@ export class LiveMap {
   #drawDest(at, left, note) {
     const { dest } = this;
     this.chip.style.display = dest ? '' : 'none';
-    this.pin.style.display = 'none';
     if (!dest) return;
     const { m, deg } = toward(at, dest);
     const text = m < 40 ? '到着' : left ? `${distanceText(left.m)}${left.time ? `・約${left.time}` : ''}` : `直線${distanceText(m)}`;
@@ -154,9 +225,14 @@ export class LiveMap {
     if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
     if (this.chip.children[2].textContent !== name) this.chip.children[2].textContent = name;
     this.chip.firstChild.firstChild.setAttribute('transform', `rotate(${deg - this.bearing})`);
-    if (this.pitch > 1 && m > 200 && Math.abs(wrap(deg - this.bearing)) > 90) return; // 傾けた地図では、後ろの場所を正しく投影できない
-    const p = this.map.project([dest.lon, dest.lat]);
-    if (m > 50000 || p.x < 0 || p.y < 0 || p.x > this.box.clientWidth || p.y > this.box.clientHeight + 30) return;
+  }
+
+  #drawPin(at) {
+    const { dest } = this;
+    this.pin.style.display = 'none';
+    if (!dest || (!this.pan && toward(at, dest).m > 50000)) return;
+    const p = this.#spot(dest.lon, dest.lat);
+    if (!p || p.x < 0 || p.y < 0 || p.x > this.box.clientWidth || p.y > this.box.clientHeight + 30) return;
     this.pin.style.display = '';
     this.pin.style.left = `${p.x}px`;
     this.pin.style.top = `${p.y}px`;
@@ -221,23 +297,32 @@ export class LiveMap {
       return;
     }
     this.say('');
-    const want = this.north ? 0 : at.heading ?? 0;
+    const wide = this.box.classList.contains('wide');
+    if (this.pan && !wide) { this.pan = null; this.backButton.hidden = true; }
+    const { pan } = this;
+    if (pan && !pan.back && kmh > 5 && now - pan.at > RETURN_MS) this.#back();
+    if (pan?.back) {
+      const k = Math.exp(-dt / 0.15);
+      pan.dLon *= k;
+      pan.dLat *= k;
+      pan.lon = at.lon + pan.dLon;
+      pan.lat = at.lat + pan.dLat;
+      if (Math.hypot(pan.dLon, pan.dLat) < 1e-5) this.pan = null;
+    }
+    const free = this.pan && !this.pan.back; // 動かしている間は、向きと縮尺を保つ
+    const want = free ? this.pan.bearing : this.north ? 0 : at.heading ?? 0;
     this.bearing += wrap(want - this.bearing) * (1 - Math.exp(-dt / 0.25));
     this.zoom ??= zoomFor(kmh);
-    this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / 1.5));
-    const wide = this.box.classList.contains('wide'), bottom = parseFloat(this.box.style.getPropertyValue('--band')) || 0;
+    if (!free) this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / 1.5));
+    const bottom = this.#band();
     const top = this.north ? 0 : (this.box.clientHeight - bottom) * (wide ? 0.46 : 0.36); // 進行方向が上のときは、前を広く見せる
     const pitch = wide && this.tilt && !this.north ? PITCH : 0;
     this.pitch = Math.abs(pitch - this.pitch) < 0.2 || !wide ? pitch : this.pitch + (pitch - this.pitch) * (1 - Math.exp(-dt / 0.2));
     this.box.classList.toggle('tilted', pitch > 0);
-    const key = [at.lat.toFixed(6), at.lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), this.pitch.toFixed(1), top, bottom].join();
-    if (key !== this.key) { // 停車中は描き直さない
-      this.key = key;
-      this.map.jumpTo({ center: [at.lon, at.lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
-    }
+    this.pad = { top, bottom };
+    this.#camera(at);
     this.#drawDest(at, left, routeNote);
     this.#drawTurn(this.dest ? left?.next : null, kmh);
-    this.here.style.top = `calc(50% + ${(top - bottom) / 2}px)`;
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);
     this.needle.setAttribute('transform', `rotate(${-this.bearing})`);

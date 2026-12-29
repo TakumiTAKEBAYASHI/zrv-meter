@@ -4,7 +4,7 @@ import { METRICS } from './metrics.js';
 import { RANGE_NAMES } from './pids.js';
 import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
-import { slide } from './slide.js';
+import { onBand, slide } from './slide.js';
 import { NO_FLOW, Steady, flowOf } from './flow.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -455,7 +455,10 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   add(center);
   if (map) {
     // 地図はSVGの中に置けないので、中央下の枠か、画面全体に合わせて下に敷く
-    map.box.addEventListener('click', (e) => { if (!wide) turnPage(e); });
+    map.box.addEventListener('click', (e) => {
+      if (!wide) turnPage(e);
+      else if (wide === 1 && onBand(map.box, e.clientX, e.clientY)) go(0); // 下の帯のタップでも、メーターへ戻る
+    });
     const wideHint = S('text', { x: 500, y: 230, class: 'small mid hint wide-hint' }, '接続すると地図を表示');
     svg.append(wideHint);
     const place = () => {
@@ -466,6 +469,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
         const r = svg.getBoundingClientRect(); // 画面の余白まで広げる
         Object.assign(css, { left: -r.left, top: -r.top, width: innerWidth, height: innerHeight });
         map.box.style.setProperty('--band', `${innerHeight - r.top - (h - 480 * k) / 2 - BAND * k}px`);
+        map.box.style.setProperty('--dome', `${36 * k}px`); // 中央の、速度の盛り上がり
       } else map.box.style.setProperty('--band', '0px');
       for (const [name, v] of Object.entries(css)) map.box.style[name] = `${v}px`;
     };
@@ -484,7 +488,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       wideHint.style.opacity = m;
       if (turned) { place(); map.change(page === 'map' || m > 0, false); }
     };
-    slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true) });
+    const go = slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true), skip: map.skip });
   }
 
   // ---- 左右のバッテリー残量計・燃料計 ----

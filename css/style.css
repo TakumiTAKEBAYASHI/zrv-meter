@@ -215,6 +215,12 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .wide-hint { opacity: 0; }
 #cluster.map-on .wide-hint, #cluster.map-on .map-hint { visibility: hidden; }
 #live-map.wide { border-radius: 0; cursor: default; }
+/* 指で動かした地図を自車へ戻すボタンと、メーターへ戻すつまみ */
+.live-map-back, .live-map-grip { display: none; position: absolute; }
+.wide .live-map-back:not([hidden]) { display: flex; align-items: center; gap: 6px; left: calc(max(8px, env(safe-area-inset-left)) + 62px); bottom: calc(var(--band) + 16px); min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #1668d8; color: #fff; font-size: 16px; font-weight: 700; }
+.live-map-back svg { width: 18px; height: 18px; fill: #fff; }
+.wide .live-map-grip { display: block; left: calc(50% - 22px); bottom: calc(var(--band) + var(--dome) + 12px); width: 44px; height: 5px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(12, 15, 20, .45); opacity: .85; }
+#live-map[data-theme="light"] .live-map-grip { background: #1d2530; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
 #live-map.wide.on { transition: none; }
 .live-map-pin { position: absolute; width: 26px; height: 34px; margin: -32px 0 0 -13px; }
 .live-map-pin path { fill: #ff4b3e; stroke: #fff; stroke-width: 1.5; }
@@ -277,7 +283,7 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-road small.out { color: #ffe629; font-weight: 700; }
 .live-map-road i { font-style: normal; font-size: 12.5px; font-weight: 600; line-height: 1.15; text-align: right; white-space: nowrap; }
 .live-map-road i small { display: block; font-weight: 400; }
-.wide .live-map-here { width: 76px; height: 76px; margin: -38px; }
+.wide .live-map-here { width: 60px; height: 60px; margin: -30px; }
 .tilted .live-map-here { transform: scaleY(.8); } /* 傾けた地図の上に寝かせる */
 .wide .live-map-credit { max-width: 34%; right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
 .wide .live-map-north { left: max(8px, env(safe-area-inset-left)); top: 12px; width: 52px; height: 52px; }
@@ -288,7 +294,7 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 /* 3Dの遠くをかすませる */
 .live-map-haze { position: absolute; inset: 0 0 auto; height: 34%; background: linear-gradient(rgb(var(--haze, 10, 13, 18)), rgba(var(--haze, 10, 13, 18), 0)); opacity: 0; transition: opacity .3s; pointer-events: none; }
 .tilted .live-map-haze { opacity: 1; }
-.live-map-here { position: absolute; left: 50%; width: 46px; height: 46px; margin: -23px; pointer-events: none; }
+.live-map-here { position: absolute; left: 50%; width: 38px; height: 38px; margin: -19px; pointer-events: none; }
 .live-map-here .shade { fill: #05070a; stroke: #05070a; stroke-width: 3; stroke-linejoin: round; opacity: .55; }
 .live-map-here .edge { fill: #fff; stroke: #fff; stroke-width: 3.4; stroke-linejoin: round; }
 .live-map-here.lost { filter: grayscale(1); }

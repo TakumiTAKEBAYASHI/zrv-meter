@@ -685,6 +685,7 @@ updates.push(...buildCluster($('cluster-svg'), {
 // 空気圧センサーの受信は未対応なので、今はデモのときだけ値が出る
 () => (isDemo && poller ? demoTires(Date.now() - transport.start) : null), {
   box: $('live-map'),
+  skip: (e) => liveMap.onMap(e),
   change: (on, tapped) => {
     mapPage = on;
     if (on && tapped && !isDemo) sensor.start(); // トンネルなどでの位置の推定に使う。許可はタップの中でしか求められない

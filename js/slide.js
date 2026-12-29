@@ -5,8 +5,16 @@ const FLICK = 0.35; // px/ms
 // 離したときに開くか。m: 今の開き具合、v: 下向きの速さ（px/ms）
 export const settle = (m, v) => (Math.abs(v) > FLICK ? v > 0 : m > 0.5);
 
+// 広げた地図の下の帯か（中央は、速度の盛り上がりとつまみまで）。ここから上へのスワイプかタップで、メーターへ戻る
+export function onBand(box, x, y) {
+  const r = box.getBoundingClientRect(), px = (name) => parseFloat(box.style.getPropertyValue(name)) || 0;
+  const middle = Math.abs(x - r.left - r.width / 2) < r.width * 0.12;
+  return y > r.bottom - px('--band') - (middle ? px('--dome') + 24 : 12);
+}
+
+// skip: この場所から始めた動きを、スワイプとして扱わないか（地図を動かす操作など）。戻り値は、開閉を直接動かす関数
 // range: 0から1までに必要な指の移動量（px）を返す関数
-export function slide(area, { get, set, range, still, store, opened }) {
+export function slide(area, { get, set, range, still, store, opened, skip }) {
   let from = null, frame = 0, dragged = false;
   const go = (goal) => {
     cancelAnimationFrame(frame);
@@ -23,7 +31,7 @@ export function slide(area, { get, set, range, still, store, opened }) {
   };
   area.addEventListener('pointerdown', (e) => {
     dragged = false;
-    if (!e.isPrimary || e.button) return;
+    if (!e.isPrimary || e.button || skip?.(e)) return;
     from = { id: e.pointerId, x: e.clientX, y: e.clientY, m: get(), on: false, trail: [[e.timeStamp, e.clientY]] };
   });
   addEventListener('pointermove', (e) => {
@@ -57,4 +65,5 @@ export function slide(area, { get, set, range, still, store, opened }) {
   let saved;
   try { saved = localStorage.getItem(store); } catch { /* 毎回閉じた状態から */ }
   if (saved === 'on') set(1);
+  return go;
 }
