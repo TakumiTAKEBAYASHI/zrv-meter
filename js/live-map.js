@@ -22,6 +22,7 @@ const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color';
 const COLORS = ['auto', 'light', 'dusk', 'dark'];
 const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
+const ZOOM = [5, 19]; // 指で変えられる縮尺の範囲
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -130,32 +131,47 @@ export class LiveMap {
 
   #band() { return parseFloat(this.box.style.getPropertyValue('--band')) || 0; }
 
+  // 1本指で動かし、2本指で拡大・縮小する。触った地点が、指の下に残るようにする
   #drag() {
-    let from = null;
+    const fingers = new Map(); // 触っている指の、最後の位置
+    let start = null;
+    const grip = () => {
+      const [a, b = a] = fingers.values();
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+    };
     this.box.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary || e.button) return;
-      from = this.onMap(e) && !e.target.closest('button, .live-map-road') ? { id: e.pointerId, x: e.clientX, y: e.clientY, on: false } : null;
+      if (e.isPrimary) fingers.clear();
+      if (e.button || !this.onMap(e) || e.target.closest('button, .live-map-road')) return;
+      if (fingers.size !== (e.isPrimary ? 0 : 1)) return; // 3本目と、帯に触っているときの2本目は使わない
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.isPrimary) start = { x: e.clientX, y: e.clientY };
     });
     addEventListener('pointermove', (e) => {
-      if (e.pointerId !== from?.id) return;
-      if (!from.on) {
-        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10) return;
-        from.on = true;
+      const finger = fingers.get(e.pointerId);
+      if (!finger) return;
+      if (start) {
+        if (fingers.size < 2 && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) return;
+        start = null;
         const c = this.map.getCenter();
-        this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing, at: 0, back: false };
-        this.backButton.hidden = false;
+        this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing };
       }
       if (!this.pan) return;
-      // 触った地点が、指の下に残るように動かす
-      const r = this.box.getBoundingClientRect(), spot = (x, y) => this.map.unproject([x - r.left, y - r.top]);
-      const a = spot(from.x, from.y), b = spot(e.clientX, e.clientY);
-      Object.assign(this.pan, { lon: this.pan.lon + a.lng - b.lng, lat: Math.max(-85, Math.min(85, this.pan.lat + a.lat - b.lat)), at: Date.now(), back: false });
+      Object.assign(this.pan, { at: Date.now(), back: false });
       this.backButton.hidden = false;
-      from.x = e.clientX;
-      from.y = e.clientY;
+      const r = this.box.getBoundingClientRect(), spot = (g) => this.map.unproject([g.x - r.left, g.y - r.top]);
+      const old = grip(), want = spot(old);
+      Object.assign(finger, { x: e.clientX, y: e.clientY });
+      const now = grip();
+      if (fingers.size > 1) this.zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], this.zoom + Math.log2(now.gap / old.gap)));
+      for (let i = 0; i < 2; i++) { // 広い範囲では1回で合わないので、もう一度合わせる
+        this.#camera(this.last);
+        const got = spot(now);
+        this.pan.lon += want.lng - got.lng;
+        this.pan.lat = Math.max(-85, Math.min(85, this.pan.lat + want.lat - got.lat));
+      }
       this.#camera(this.last);
     });
-    const end = (e) => { if (e.pointerId === from?.id) from = null; };
+    const end = (e) => { fingers.delete(e.pointerId); };
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
   }
@@ -307,13 +323,13 @@ export class LiveMap {
       pan.dLat *= k;
       pan.lon = at.lon + pan.dLon;
       pan.lat = at.lat + pan.dLat;
-      if (Math.hypot(pan.dLon, pan.dLat) < 1e-5) this.pan = null;
+      if (Math.hypot(pan.dLon, pan.dLat) < 1e-5 && Math.abs(zoomFor(kmh) - this.zoom) < 0.05) this.pan = null;
     }
     const free = this.pan && !this.pan.back; // 動かしている間は、向きと縮尺を保つ
     const want = free ? this.pan.bearing : this.north ? 0 : at.heading ?? 0;
     this.bearing += wrap(want - this.bearing) * (1 - Math.exp(-dt / 0.25));
     this.zoom ??= zoomFor(kmh);
-    if (!free) this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / 1.5));
+    if (!free) this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / (this.pan ? 0.25 : 1.5)));
     const bottom = this.#band();
     const top = this.north ? 0 : (this.box.clientHeight - bottom) * (wide ? 0.46 : 0.36); // 進行方向が上のときは、前を広く見せる
     const pitch = wide && this.tilt && !this.north ? PITCH : 0;
