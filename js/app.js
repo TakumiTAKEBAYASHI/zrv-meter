@@ -453,6 +453,9 @@ const follower = new Follower();
 const liveMap = new LiveMap($('live-map'), (place) => {
   if (!dest.open(place)) $('message').textContent = '目的地は、停車中だけ設定できます。';
 });
+const showTowers = () => { $('towers').textContent = `建物の3D表示: ${liveMap.solid ? 'オン' : 'オフ'}`; $('towers').setAttribute('aria-pressed', liveMap.solid); };
+$('towers').onclick = () => { liveMap.setSolid(!liveMap.solid); showTowers(); };
+showTowers();
 let hereNow = null;
 const dest = new Destination($('dest-panel'), {
   here: () => hereNow,
@@ -652,7 +655,7 @@ function menu(open) {
 $('menu-button').onclick = () => menu($('menu').hidden);
 $('menu-back').onclick = () => menu(false);
 // 選んだら閉じる。記録のオン・オフは、変わったことが見えるように開いたままにする
-$('menu').addEventListener('click', (e) => { const item = e.target.closest('button, a'); if (item && item.id !== 'record') menu(false); });
+$('menu').addEventListener('click', (e) => { const item = e.target.closest('button, a'); if (item && !['record', 'towers'].includes(item.id)) menu(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('menu-button').focus(); } });
 
 // お知らせはタップで消える。接続中はメーターを隠し続けないよう、しばらくすると消す

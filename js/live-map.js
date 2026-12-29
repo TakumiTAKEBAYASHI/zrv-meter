@@ -18,7 +18,7 @@ const HERE = `<g><defs>
 </defs><circle r="24" fill="url(#here-glow)"/><path class="shade" d="M0,-11.8L12.5,16.2L0,10.2L-12.5,16.2Z"/><path class="edge" d="M0,-16L12.5,12L0,6L-12.5,12Z"/>
 <path d="M0,-16V6L-12.5,12Z" fill="url(#here-left)"/><path d="M0,-16V6L12.5,12Z" fill="url(#here-right)"/></g>`;
 const LIB = new URL('../vendor/maplibre/', import.meta.url);
-const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color';
+const NORTH = 'zrv-map-north', TILT = 'zrv-map-3d', COLOR = 'zrv-map-color', SOLID = 'zrv-map-buildings';
 const COLORS = ['auto', 'light', 'dusk', 'dark'];
 const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
@@ -79,6 +79,8 @@ export class LiveMap {
     try { this.north = localStorage.getItem(NORTH) === 'on'; } catch { /* 毎回、進行方向が上から始まる */ }
     this.tilt = true; // 広げた地図を3Dにするか。北が上のときは、いつも真上から
     try { this.tilt = localStorage.getItem(TILT) !== 'off'; } catch { /* 毎回3Dから始まる */ }
+    this.solid = true; // 3Dのとき、建物を立体で描くか
+    try { this.solid = localStorage.getItem(SOLID) !== 'off'; } catch { /* 毎回オンから始まる */ }
     this.pitch = 0;
     this.tiltButton = box.querySelector('.live-map-tilt');
     this.#view();
@@ -100,6 +102,11 @@ export class LiveMap {
       e.stopPropagation();
       if (this.north) this.#view(false, true); else this.#view(false, !this.tilt);
     };
+  }
+
+  setSolid(on) {
+    this.solid = on; // 次に描くときに切り替わる
+    try { localStorage.setItem(SOLID, on ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
   }
 
   #recolor(at, now = Date.now()) {
@@ -348,7 +355,7 @@ export class LiveMap {
     const pitch = wide && this.tilt && !this.north ? PITCH : 0;
     this.pitch = Math.abs(pitch - this.pitch) < 0.2 || !wide ? pitch : this.pitch + (pitch - this.pitch) * (1 - Math.exp(-dt / 0.2));
     this.box.classList.toggle('tilted', pitch > 0);
-    const towers = this.pitch > 1; // 真上から見るときは、立体の建物を描かない
+    const towers = this.solid && this.pitch > 1; // 真上から見るときは、立体の建物を描かない
     if (this.painted && towers !== this.towers) { this.towers = towers; this.map.setLayoutProperty('tower', 'visibility', towers ? 'visible' : 'none'); }
     this.pad = { top, bottom };
     this.#camera(at);
