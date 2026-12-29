@@ -21,6 +21,8 @@ export const config = {
     shiftLamps: { from: 3000, to: 5800 },
     hybridMax: 50, // kW
     engineMax: 110, // kW
+    speedMax: 180, // 2つの円のデザインの、車速の目盛りの上限（20の倍数）
+    systemMax: 135, // kW。システム出力の100%（走行用モーターの最高出力 184PS）
     gMax: 0.6, // Gメーターの外周
     showCar: true, // 中央下のタップで、車のアイコン（ブレーキ・ライト・後退灯）にも切り替わる
     grid: ['coolant', 'soc', 'hvVoltage', 'hvCurrent', 'aux12v', 'intakePressure'], // 中央下の6項目

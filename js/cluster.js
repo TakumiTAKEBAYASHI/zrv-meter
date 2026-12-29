@@ -5,7 +5,8 @@ import { RANGE_NAMES } from './pids.js';
 import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
 import { onBand, slide } from './slide.js';
-import { NO_FLOW, Steady, flowOf } from './flow.js';
+import { NO_FLOW, flowOf } from './flow.js';
+import { buildDials } from './dials.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -82,7 +83,11 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     </pattern>
   </defs>`;
   const backdrop = S('path', { class: 'backdrop' });
-  svg.append(backdrop, upper, core, lower, band);
+  // 標準のデザイン。左右のスワイプで、2つの円のデザイン（dials）と入れ替わる
+  const standard = S('g');
+  standard.append(backdrop, upper, core, lower, band);
+  svg.append(standard);
+  let dials = null, design = 0;
 
   // ---- タコメーター ----
   const red = c.redFrom / c.rpmMax;
@@ -162,11 +167,16 @@ export function buildCluster(svg, g, lampState, tireState, map) {
 
   // EVマーク（ZR-Vの純正メーターに合わせた字形）。エンジン停止中だけ出す
   const EV = 'M205,130H510L498,188H262L255,222H485L475,268H243L234,305H482L450,375H125L115,345L175,150ZM530,130H625V310L815,130H905L890,165L680,378H530Z';
-  const mode = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行', transform: 'translate(88.3 372) scale(.058)' });
-  // 太さの違う薄い線を重ねて、にじむ光にする
-  for (let w = 150; w >= 24; w -= 14) mode.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
-  mode.append(S('path', { d: EV, class: 'body' }));
-  mode.style.display = 'none';
+  const evMark = () => {
+    const g = S('g', { class: 'ev-mark', role: 'img', 'aria-label': 'EV走行' });
+    // 太さの違う薄い線を重ねて、にじむ光にする
+    for (let w = 150; w >= 24; w -= 14) g.append(S('path', { d: EV, class: 'halo', 'stroke-width': w }));
+    g.append(S('path', { d: EV, class: 'body' }));
+    g.style.display = 'none';
+    return g;
+  };
+  const mode = evMark();
+  mode.setAttribute('transform', 'translate(88.3 372) scale(.058)');
   add(shift(mode, [88, 372], [160, 432], 0.95));
   // ---- 後ろから見た車（中央下。車両情報とタップで切り替え） ----
   const carBox = S('svg', { x: 350, y: 322, width: 300, height: 158, 'aria-label': '車のランプ' });
@@ -226,6 +236,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     }
     drawG(now);
     drawCar();
+    dials?.move(dt, still.matches);
     if (page === 'car' && !still.matches) car.move(dt, kmh);
     if (page === 'tires') drawTires();
     requestAnimationFrame(animate);
@@ -404,7 +415,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   flowBox.append(S('path', { d: 'M414,452V350Q414,328 440,328H560Q586,328 586,350V452', class: 'flow-body' }),
     wheel(396, 381), wheel(604, 381), wheel(396, 433), wheel(604, 433), ...lines.map(([, g]) => g), motor, engineBox, batteryBox, flowText);
   let flow = NO_FLOW;
-  const seen = {}, mood = new Steady('');
+  const seen = {};
   const drawFlow = () => {
     flow = flowOf(seen, flow);
     const state = { engine: flow.engine ? 'burn' : '', battery: { out: 'drive', in: 'regen' }[flow.battery] ?? '', wheels: flow.wheels ?? '' };
@@ -412,8 +423,6 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     engineBox.classList.toggle('lit', flow.engine);
     batteryBox.classList.toggle('lit', !!flow.battery);
     if (flowText.textContent !== flow.label) flowText.textContent = flow.label;
-    const color = mood.put(flow.mood, performance.now());
-    if (svg.dataset.mood !== color) svg.dataset.mood = color; // 赤い線の色（css）
   };
   for (const [name, id] of Object.entries({ speed: 'speed', rpm: 'rpm', engine: 'enginePower', battery: 'hybridPower' })) {
     on(id, (_, raw) => { seen[name] = raw; if (name === 'battery') drawFlow(); }); // 電池は最後に届く
@@ -432,10 +441,14 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   center.append(...dots);
   let page = 'info', wide = 0;
   const showBand = (m) => { band.style.opacity = Math.max(0, m * 2 - 1); band.style.display = m > 0.5 ? '' : 'none'; };
-  const showing = () => { svg.dataset.page = wide ? 'map' : page; };
+  const mapOn = () => wide > 0 || (page === 'map' && !design);
+  const showing = () => {
+    svg.dataset.page = wide ? 'map' : design ? 'dials' : page;
+    svg.classList.toggle('green', wide > 0.5); // 地図を広げている間は、赤い線と光を緑にする
+  };
   const showPage = (next, tapped = false) => {
     page = next;
-    map?.change(page === 'map' || wide > 0, tapped);
+    map?.change(mapOn(), tapped);
     center.classList.toggle('on-map', page === 'map');
     showing();
     pages.forEach(([id, node], i) => {
@@ -454,6 +467,36 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   if (pages.length > 1) center.addEventListener('click', turnPage);
   add(center);
   if (map) {
+    dials = buildDials(S, on, c, evMark);
+    svg.append(dials.node);
+    const DESIGN = 'zrv-design';
+    try { design = localStorage.getItem(DESIGN) === 'dials' ? 1 : 0; } catch { /* 毎回、標準から始まる */ }
+    // 2つのデザインの出し分け。o: 横にずらした量（-1〜1、右が正）
+    const arrange = (o = 0) => {
+      const m = wide, there = -Math.sign(o);
+      const k = Math.min(svg.clientWidth / 1000, svg.clientHeight / 480) || 1, away = svg.clientWidth / k + 40; // 画面の外まで動かす距離
+      const put = (node, mine) => {
+        const x = (mine ? o : o + there) * away;
+        node.setAttribute('transform', `translate(${x.toFixed(1)} 0)`);
+        node.style.display = mine || o || (node === standard && m) ? '' : 'none';
+      };
+      put(standard, !design);
+      put(dials.node, !!design);
+      if (design && m) standard.setAttribute('transform', 'translate(0 0)');
+      // 円のデザインから地図を広げるときは、帯の項目がその場に現れる
+      core.style.opacity = design && m ? Math.max(0, m * 2 - 1) : '';
+      for (const g of [upper, lower]) g.style.display = design && m ? 'none' : '';
+      dials.node.style.opacity = m ? Math.max(0, 1 - m * 1.6) : '';
+      if (m === 1) dials.node.style.display = 'none';
+      map.box.style.transform = o && !m ? `translateX(${(o * away * k).toFixed(1)}px)` : '';
+    };
+    const swap = () => {
+      design = design ? 0 : 1;
+      try { localStorage.setItem(DESIGN, design ? 'dials' : 'standard'); } catch { /* 今回だけ使う */ }
+      arrange();
+      showing();
+      map.change(mapOn(), false);
+    };
     // 地図はSVGの中に置けないので、中央下の枠か、画面全体に合わせて下に敷く
     map.box.addEventListener('click', (e) => {
       if (!wide) turnPage(e);
@@ -480,6 +523,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       wide = m;
       showing();
       for (const f of squeezes) f(m);
+      arrange();
       const gone = m ? Math.max(0, 1 - m * 1.6) : '';
       for (const g of [upper, lower]) { g.style.opacity = gone; g.style.visibility = gone === 0 ? 'hidden' : ''; }
       upper.setAttribute('transform', `translate(0 ${100 * m})`);
@@ -487,9 +531,13 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       lower.classList.toggle('covered', m > 0);
       map.box.style.opacity = m ? m : '';
       wideHint.style.opacity = m;
-      if (turned) { place(); map.change(page === 'map' || m > 0, false); }
+      if (turned) { place(); map.change(mapOn(), false); }
     };
-    const go = slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true), skip: map.skip });
+    const go = slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true), skip: map.skip,
+      side: { set: arrange, done: swap, range: () => svg.clientWidth } });
+    arrange();
+    showing();
+    map.change(mapOn(), false);
   }
 
   // ---- 左右のバッテリー残量計・燃料計 ----

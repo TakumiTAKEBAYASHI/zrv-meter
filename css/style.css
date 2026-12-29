@@ -134,16 +134,29 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .tach-scale { stroke: #c4cad2; stroke-width: 1.5; }
 .tick { stroke: #c4cad2; stroke-width: 1.2; }
 .tick.major { stroke: #fff; stroke-width: 3; }
-.divider { stroke: url(#edge); stroke-width: 4; transition: stroke-width .4s; }
-/* 赤い線と、速度の後ろの光。回生中は緑、EV走行中は青、強い加速では明るい赤 */
+.divider { stroke: url(#edge); stroke-width: 4; }
+/* 赤い線と、速度の後ろの光。地図を広げている間は緑 */
 #cluster-svg { --line: #ff4a3d; --glow-in: #e0231c; --glow-mid: #8f1410; }
-#cluster-svg[data-mood="regen"] { --line: #2fd98c; --glow-in: #14935a; --glow-mid: #0b5234; }
-#cluster-svg[data-mood="ev"] { --line: #4da6ff; --glow-in: #1b6fd0; --glow-mid: #103f7c; }
-#cluster-svg[data-mood="strong"] { --line: #ff2a1c; --glow-in: #ff3a22; --glow-mid: #c21a10; }
-#cluster-svg[data-mood="strong"] .divider { stroke-width: 7; }
+#cluster-svg.green { --line: #2fd98c; --glow-in: #14935a; --glow-mid: #0b5234; }
 .edge-stop { stop-color: var(--line); transition: stop-color .4s; }
 .glow-in { stop-color: var(--glow-in); transition: stop-color .4s; }
 .glow-mid { stop-color: var(--glow-mid); transition: stop-color .4s; }
+/* 2つの円のデザイン（js/dials.js） */
+.dials-face { fill: #0b0d11; stroke: #39414d; stroke-width: 1.5; }
+.dials-inner { fill: #12151b; stroke: #39414d; stroke-width: 1.5; }
+.dials-track, .dials-red, .dials-rpm, .dials-speed, .dials-drive, .dials-charge, .dials-charge-track { fill: none; stroke-width: 12; }
+.dials-track { stroke: #20252e; }
+.dials-red { stroke: #6e1a15; }
+.dials-rpm, .dials-speed { stroke: #e9edf2; }
+.dials-drive { stroke: #3f9bff; }
+.dials-charge { stroke: #2fd98c; }
+.dials-charge-track { stroke: #12352a; }
+.dials .tick.hot { stroke: #ff6a5e; }
+.dials-needle { fill: #ff4a3d; }
+.dials-hub { fill: #1b2028; stroke: #59626f; stroke-width: 2; }
+.dials-level { fill: #e9edf2; }
+.dials-level.warn { fill: #ff3b30; }
+#cluster-svg .dials-kmh { font-size: 29px; font-weight: 500; }
 .flow-body { fill: none; stroke: #4a515c; stroke-width: 1.5; }
 .flow path { stroke-linejoin: round; }
 .pipe, .stream { fill: none; stroke-width: 7; stroke: #2b313b; }
