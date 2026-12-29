@@ -27,7 +27,7 @@ export async function fetchRoute(from, to, key, { avoidTolls = false } = {}) {
   const f = (await res.json())?.features?.[0], points = f?.geometry?.coordinates;
   if (!(points?.length > 1)) throw Object.assign(new Error('ルートが見つかりません'), { status: 404 });
   const route = track(points, f.properties?.summary ?? {});
-  return { ...route, turns: turnsFrom(f.properties?.segments?.[0]?.steps, route.run) };
+  return { ...route, turns: turnsFrom(f.properties?.segments?.[0]?.steps, route.run, points) };
 }
 
 // 始点からの距離を付ける

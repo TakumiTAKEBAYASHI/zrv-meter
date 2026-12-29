@@ -18,6 +18,7 @@ import { capture } from './capture.js';
 import { Destination } from './destination.js';
 import { Follower } from './follow.js';
 import { LiveMap } from './live-map.js';
+import { Signals } from './signals.js';
 import { Highway } from './highway.js';
 
 const $ = (id) => document.getElementById(id);
@@ -450,9 +451,10 @@ function locate() {
 
 // ---- 地図（横画面の中央下） ----
 const follower = new Follower();
+const signals = new Signals();
 const liveMap = new LiveMap($('live-map'), (place) => {
   if (!dest.open(place)) $('message').textContent = '目的地は、停車中だけ設定できます。';
-});
+}, signals);
 const showTowers = () => { $('towers').textContent = `建物の3D表示: ${liveMap.solid ? 'オン' : 'オフ'}`; $('towers').setAttribute('aria-pressed', liveMap.solid); };
 $('towers').onclick = () => { liveMap.setSolid(!liveMap.solid); showTowers(); };
 showTowers();
@@ -537,7 +539,9 @@ function drawMap() {
   const kmh = poller.get(0x0d, now);
   const at = hereNow = follower.step(kmh, now);
   if (!show) return;
+  signals.load(now);
   const left = guide.update(at, now, !isDemo); // デモは同じ道を回り続けるので、引き直さない
+  signals.name(guide.route);
   voice.update(guide.route, left?.next, kmh, now);
   drawRoad(at, kmh, left, now);
   liveMap.draw(at, kmh, gpsProblem && '位置情報を使えません', now, left ? { ...left, time: left.s == null ? '' : minutesText(left.s) } : null, guide.problem || (guide.busy ? 'ルートを計算中…' : ''));

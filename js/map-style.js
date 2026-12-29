@@ -24,8 +24,11 @@ export function mapStyle(source, glyphs, theme = 'dark') {
     ...rest, paint, layout: { 'text-field': name, 'text-font': FONT, 'text-size': size, ...rest.layout },
   });
   const major = text(c.major, 12), minor = text(c.minor, 11);
+  // 信号。文字の有無は整数の縮尺でしか切り替えられないので、名前のある層を分ける
+  const signal = (id, zoom, layout) => ({ id, type: 'symbol', source: 'signals', ...zoom, paint: minor.paint, layout: {
+    visibility: 'none', 'icon-image': 'signal', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.65, 17, 1], 'icon-padding': 6, ...layout } });
   return {
-    version: 8, glyphs, light: { intensity: 0.25 }, sources: { map: source, route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
+    version: 8, glyphs, light: { intensity: 0.25 }, sources: { map: source, route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, signals: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': c.land } },
       layer('park', 'fill', 'landcover', { filter: is('wood', 'grass'), paint: { 'fill-color': c.park } }),
@@ -43,6 +46,8 @@ export function mapStyle(source, glyphs, theme = 'dark') {
       { id: 'route-edge', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': width(9, 6, 14, 10, 18, 26) } },
       { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.route, 'line-width': width(9, 3.5, 14, 6.5, 18, 18) } },
       label('road-name', 'transportation_name', minor, { minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320 } }),
+      signal('signal', { minzoom: 15, maxzoom: 15.4 }, {}),
+      signal('signal-name', { minzoom: 15.4 }, { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.75], 'text-optional': true }),
       label('station', 'poi', major, { minzoom: 13, filter: ['==', ['get', 'class'], 'railway'] }),
       label('town', 'place', minor, { filter: is('suburb', 'quarter', 'neighbourhood', 'village'), maxzoom: 16 }),
       label('city', 'place', major, { filter: is('city', 'town'), maxzoom: 14 }),

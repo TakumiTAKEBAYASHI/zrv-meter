@@ -5,6 +5,7 @@ const SAY = {
   Uターン: 'ユーターンです', 目的地: '目的地です', 左側へ: '左側の道に進みます', 右側へ: '右側の道に進みます',
 };
 const phrase = (text) => SAY[text] ?? `${text.replace(' ', '、')}です`;
+const where = (t) => (t.cross ? `${t.cross}を` : ''); // 交差点の名前
 const far = (m) => (m >= 950 ? `およそ${Math.round(m / 1000)}キロ先` : `およそ${Math.max(1, Math.round(m / 100)) * 100}メートル先`);
 
 // 話すきっかけ。速いときは早めに2回、遅いときは1回予告し、直前にもう一度話す
@@ -15,8 +16,8 @@ export function stageFor(m, kmh) {
   return null;
 }
 export function sentence(next, stage) {
-  if (stage !== 'near') return `${far(next.m)}、${phrase(next.text)}。${next.name ? `${next.name}に入ります。` : ''}`;
-  return `まもなく、${phrase(next.text)}。${next.then ? `その先、${phrase(next.then)}。` : ''}`;
+  if (stage !== 'near') return `${far(next.m)}、${where(next)}${phrase(next.text)}。${next.name ? `${next.name}に入ります。` : ''}`;
+  return `まもなく、${where(next)}${phrase(next.text)}。${next.then ? `その先、${phrase(next.then)}。` : ''}`;
 }
 
 export class Voice {

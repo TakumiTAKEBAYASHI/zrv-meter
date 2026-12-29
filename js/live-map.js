@@ -5,6 +5,7 @@ import { distanceText, toward } from './places.js';
 import { themeAt } from './sun.js';
 import { RoadPanel } from './highway-panel.js';
 import { onBand } from './slide.js';
+import { signalIcon } from './signal-icon.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
@@ -23,6 +24,7 @@ const COLORS = ['auto', 'light', 'dusk', 'dark'];
 const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
 const ZOOM = [5, 19]; // 指で変えられる縮尺の範囲
+const SIGNAL_M = 3000, REFILL_M = 1000; // 地図に渡す信号の範囲と、入れ直すまでの移動
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -37,8 +39,10 @@ function load() {
 
 export class LiveMap {
   // hold: (場所) => {}。地図を長押しした
-  constructor(box, hold) {
+  // signals: 信号の位置（signals.js）
+  constructor(box, hold, signals = null) {
     this.box = box;
+    this.signals = signals;
     box.innerHTML = `<div class="live-map-canvas"></div><div class="live-map-haze"></div>
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
@@ -213,11 +217,23 @@ export class LiveMap {
       this.key = key;
       this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
     }
+    this.#fillSignals(lat, lon);
     const p = this.pan && !this.pan.follow && this.#spot(at.lon, at.lat);
     this.here.style.display = this.pan && !this.pan.follow && !p ? 'none' : '';
     this.here.style.left = p ? `${p.x}px` : '';
     this.here.style.top = p ? `${p.y}px` : `calc(50% + ${(top - bottom) / 2}px)`;
     this.#drawPin(at);
+  }
+
+  // 見ているところの周りの信号だけを、地図に渡す。小さい地図には出さない
+  #fillSignals(lat, lon) {
+    const show = this.box.classList.contains('wide');
+    if (!this.painted || !this.signals?.points) return;
+    if (show !== this.signalsShown) { this.signalsShown = show; for (const id of ['signal', 'signal-name']) this.map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'); }
+    if (!show || (this.filled && toward(this.filled, { lat, lon }).m < REFILL_M)) return;
+    this.filled = { lat, lon };
+    this.map.getSource('signals').setData({ type: 'FeatureCollection', features: this.signals.around(lat, lon, SIGNAL_M)
+      .map(({ s }) => ({ type: 'Feature', properties: { name: s.name }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) });
   }
 
   #hold(hold) {
@@ -275,7 +291,7 @@ export class LiveMap {
   // 次に曲がる向き・距離・道の名前
   #drawTurn(next, kmh) {
     const near = !!next && isNear(next.m, kmh);
-    const shown = next ? [next.shape, turnDistance(next.m), next.text, next.name, next.then, near].join('|') : 'none';
+    const shown = next ? [next.shape, turnDistance(next.m), next.text, next.name, next.cross, next.then, near].join('|') : 'none';
     if (shown === this.turnShown) return;
     this.turnShown = shown;
     this.turn.style.display = next ? '' : 'none';
@@ -283,8 +299,8 @@ export class LiveMap {
     this.turn.classList.toggle('near', near);
     this.turn.querySelector('path').setAttribute('d', turnPath(next.shape));
     this.turn.querySelector('b').textContent = turnDistance(next.m);
-    this.turn.querySelector('span').textContent = next.name ? `${next.text} ${next.name}` : next.text;
-    this.turn.querySelector('i').textContent = next.then && `その先 ${next.then}`;
+    this.turn.querySelector('span').textContent = next.cross ? `${next.cross}を${next.text}` : next.name ? `${next.text} ${next.name}` : next.text;
+    this.turn.querySelector('i').textContent = [next.cross && next.name && `${next.name}へ`, next.then && `その先 ${next.then}`].filter(Boolean).join('・');
   }
 
   say(text) { if (this.text.textContent !== text) this.text.textContent = text; }
@@ -303,7 +319,7 @@ export class LiveMap {
       });
       map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
       map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
-      map.once('style.load', () => { map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); }); // 周りの地図が届くのを待たずに、ルートを出す
+      map.once('style.load', () => { map.addImage('signal', signalIcon(), { pixelRatio: 2 }); map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); }); // 周りの地図が届くのを待たずに、ルートを出す
       map.once('load', () => this.box.classList.add('ready'));
       this.map = map;
       this.problem = '';

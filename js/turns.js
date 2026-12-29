@@ -10,11 +10,12 @@ const SOON_M = 150; // 次の案内からこの距離までに、もう一度曲
 export const isNear = (m, kmh) => m < Math.max(150, ((kmh ?? 0) / 3.6) * 10);
 
 // run: 道の始点からの距離。steps の way_points[0] が曲がる場所、name はそこから入る道
-export function turnsFrom(steps, run) {
+// points があれば、曲がる場所 spot: [経度, 緯度] も付ける
+export function turnsFrom(steps, run, points) {
   return (steps ?? []).filter((s) => TURNS[s.type] && run[s.way_points?.[0]] != null).map((s) => {
     const [text, shape] = TURNS[s.type];
     const name = (s.name ?? '').trim();
-    return { at: run[s.way_points[0]], shape, text: s.type === 7 && s.exit_number ? `${text} ${s.exit_number}番目の出口` : text, name: s.type === 10 || name === '-' ? '' : name };
+    return { at: run[s.way_points[0]], spot: points?.[s.way_points[0]], shape, text: s.type === 7 && s.exit_number ? `${text} ${s.exit_number}番目の出口` : text, name: s.type === 10 || name === '-' ? '' : name };
   });
 }
 
