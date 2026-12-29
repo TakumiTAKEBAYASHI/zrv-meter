@@ -10,6 +10,13 @@ export function fit(points, width, height, [min, max]) {
   return { lon: ((x0 + x1) / 2) * 360, lat: back((y0 + y1) / 2), zoom: Math.max(min, Math.min(max, zoom)) };
 }
 
+// 写す場所。候補が遠くに固まっているときは、見分けられるように、自車を入れず候補だけにする
+export function scene(here, picks) {
+  const far = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180)) * 111320;
+  const near = Math.min(...picks.map((p) => far(here, p))), wide = Math.max(...picks.map((p) => far(picks[0], p)));
+  return near > 10000 && near > wide * 3 ? picks : [here, ...picks];
+}
+
 // 近くて重なるピンを、根元はそのままで左右に開く角度（度）。points: [{ x, y } か null]
 export function leans(points, near = 42) {
   const out = points.map(() => 0), left = new Set(points.keys());

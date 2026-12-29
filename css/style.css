@@ -275,7 +275,7 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-talk svg { display: block; width: 27px; height: 27px; margin: auto; fill: #fff; }
 .wide .live-map-ask:not([hidden]) { display: block; z-index: 1; top: 52px; width: min(300px, 42%); max-height: calc(100% - var(--band) - 60px); overflow: hidden; border-radius: 16px; background: rgba(12, 15, 20, .94); color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); cursor: default; }
 .live-map-ask > div { display: flex; align-items: center; gap: 8px; padding: 6px; }
-.live-map-ask p { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; max-height: 3.9em; overflow: hidden; }
+.live-map-ask p { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
 .live-map-ask button { flex: none; width: 46px; min-height: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; }
 .live-map-ask svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .live-map-ask rect { fill: currentColor; }
@@ -296,7 +296,8 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-picks text { fill: #fff; font-size: 14px; font-weight: 700; }
 #live-map:not(.wide) .live-map-picks { display: none; }
 .live-map-ask b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
-.live-map-ask li span { flex: none; font-size: 16px; font-variant-numeric: tabular-nums; }
+.live-map-ask b small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 400; line-height: 1.25; color: #c4cad2; }
+.live-map-ask i { margin-right: 8px; font-size: 14px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; }
 /* 高速道路のこの先の施設 */
 .live-map-road { display: none; }
 .wide .live-map-road:not([hidden]) { display: flex; flex-direction: column; position: absolute; right: max(10px, env(safe-area-inset-right)); top: 52px; width: 192px; max-height: calc(100% - var(--band) - 124px); border-radius: 12px; background: rgba(12, 15, 20, .84); color: #fff; cursor: pointer; overflow: hidden; }

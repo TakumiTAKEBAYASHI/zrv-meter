@@ -1,16 +1,18 @@
 // 広げた地図の上で、話して目的地を探す。走行中にも使うので、文字は打たせず、候補は大きく3つまでにして、結果は声でも伝える
-import { distanceText, find, toward } from './places.js';
+import { addBranches, distanceText, find, toward } from './places.js';
 
 const MAX = 3, KEEP_MS = 20000, ERROR_MS = 6000; // 触らなければ閉じるまでの時間
 
 // 話を聞いて探す。Destination と共用。step: 'mic'（許可待ち）→ 'listen' → 'think' → 'search'
-export async function listenAndFind(voice, here, stop, step) {
+// max: 出す候補の数
+export async function listenAndFind(voice, here, stop, step, max = 8) {
   step('mic');
   const said = await voice.hear(stop, step);
   if (!said.heard) throw new Error('聞き取れませんでした。もう一度話してください。');
   if (!(said.words || said.kind || said.place)) throw new Error(`「${said.heard}」から、探す場所が分かりませんでした。`);
   step('search', said);
-  return { said, ...await find(said, here()) };
+  const { places, around } = await find(said, here());
+  return { said, around, places: await addBranches(places.slice(0, max)) };
 }
 export const askReason = (e) => (/^HTTP|fetch|timed? ?out/i.test(e.message) ? '検索できませんでした。通信状況を確認して、もう一度試してください。' : e.message);
 
@@ -18,8 +20,9 @@ const STEPS = { mic: 'マイクを準備しています…', listen: 'お話し�
 // 読み上げる文
 export function spoken(places, here) {
   if (!places.length) return '見つかりませんでした。';
-  const [p] = places, far = here ? distanceText(toward(here, p).m).replace('km', 'キロ').replace('m', 'メートル') : '';
-  return `${places.length > 1 ? `${places.length}件あります。1件目は、` : ''}${p.name}${far && `、${far}先`}です。`;
+  const [p] = places, twin = places.some((o) => o !== p && o.name === p.name) && p.area; // 同じ名前があるときは、町名も伝える
+  const far = here ? distanceText(toward(here, p).m).replace('km', 'キロ').replace('m', 'メートル') : '';
+  return `${places.length > 1 ? `${places.length}件あります。1件目は、` : ''}${p.name}${twin ? `、${twin}` : ''}${far && `、${far}先`}です。`;
 }
 
 export class MapAsk {
@@ -51,11 +54,13 @@ export class MapAsk {
     this.card.dataset.state = state;
     const here = this.here();
     this.list.replaceChildren(...places.map((p, i) => {
-      const item = document.createElement('li'), pick = document.createElement('button'), mark = document.createElement('em'), name = document.createElement('b'), far = document.createElement('span');
+      const item = document.createElement('li'), pick = document.createElement('button'), mark = document.createElement('em'), name = document.createElement('b'), area = document.createElement('small'), far = document.createElement('i');
       mark.textContent = i + 1;
       name.textContent = p.name;
       far.textContent = here ? distanceText(toward(here, p).m) : '';
-      pick.append(mark, name, far);
+      area.append(far, p.area || p.detail || '');
+      name.append(area);
+      pick.append(mark, name);
       pick.onclick = () => this.#pick(p);
       item.append(pick);
       return item;
@@ -78,10 +83,10 @@ export class MapAsk {
         if (turn !== this.turn) return;
         if (step === 'think') this.ear = null;
         this.#show(r ? `「${r.heard}」` : STEPS[step], step);
-      });
+      }, MAX);
       if (turn !== this.turn) return;
-      const top = places.slice(0, MAX);
-      this.#show(`「${said.heard}」${around ? `（${around}の周り）` : ''}${top.length ? '' : 'は見つかりませんでした'}`, top.length ? 'found' : 'error', top);
+      const top = places;
+      this.#show(`「${said.heard}」${around && !said.heard.includes(around) ? `（${around}の周り）` : ''}${top.length ? '' : 'は見つかりませんでした'}`, top.length ? 'found' : 'error', top);
       this.say(spoken(top, this.here()));
       this.#leave(top.length ? KEEP_MS : ERROR_MS);
     } catch (e) {

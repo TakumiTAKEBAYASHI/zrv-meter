@@ -27,3 +27,9 @@ test('録音している間は曲がり角を話さず、終わってから話�
   v.hushed = false; v.update(route, next, 40);
   assert.match(said[1], /左折/);
 });
+
+test('同じ名前が並ぶときだけ、町名も声で伝える', () => {
+  const p = (name, area) => ({ name, area, lat: 36.0072, lon: 139 }), here = { lat: 36, lon: 139 };
+  assert.equal(spoken([p('エネオス', '城東一丁目'), p('エネオス', '簗瀬')], here), '2件あります。1件目は、エネオス、城東一丁目、800メートル先です。');
+  assert.equal(spoken([p('エネオス 氏家西SS', '氏家'), p('エネオス', '簗瀬')], here), '2件あります。1件目は、エネオス 氏家西SS、800メートル先です。');
+});

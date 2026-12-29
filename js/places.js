@@ -1,6 +1,7 @@
 // 目的地の検索。施設名は Photon（OpenStreetMap のデータ）、住所は国土地理院の住所検索に尋ねる。
 // 検索の言葉と、おおよその現在地（約1km単位）が送られる。入力の途中では送らず、「検索」を押したときだけ尋ねる
 const PHOTON = 'https://photon.komoot.io/api/';
+const LOOKUP = 'https://nominatim.openstreetmap.org/lookup'; // 店舗名。検索したときに、1回だけまとめて尋ねる（毎秒1回までの決まり）
 const GSI = 'https://msearch.gsi.go.jp/address-search/AddressSearch';
 const RAD = Math.PI / 180;
 
@@ -27,6 +28,8 @@ export function fromPhoton(json, label = '') {
   const list = (json?.features ?? []).filter((f) => f.properties?.name || label).map(({ properties: p, geometry }) => ({
     name: p.name || label, lat: geometry.coordinates[1], lon: geometry.coordinates[0],
     detail: [...new Set([p.state, p.county, p.city, p.district ?? p.locality, p.street].filter(Boolean))].join(' '),
+    area: [p.district ?? p.locality, p.street].filter((v) => v && v !== p.name && !/^[\d-]+$/.test(v)).join(' '),
+    id: p.osm_id && p.osm_type ? `${p.osm_type}${p.osm_id}` : '',
     stop: ['bus_stop', 'traffic_signals', 'bicycle_rental', 'dog_park'].includes(p.osm_value),
   }));
   return [...list.filter((p) => !p.stop), ...list.filter((p) => p.stop)].map(({ stop, ...p }) => (stop ? { ...p, detail: `${p.detail}（バス停など）` } : p));
@@ -56,6 +59,16 @@ export async function search(q, near) {
   return merge(fromPhoton(await ask(PHOTON, { q, limit: 10, lang: 'default', countrycode: 'JP', ...place })));
 }
 
+// 「氏家駅」は、地図のデータでは「氏家」という駅。名前だけで探すとバス停や交番が先に出るので、駅に絞って探す
+async function station(q, near) {
+  const name = q.replace(/^JR\s*/i, '').replace(/駅$/, '');
+  if (!name || !q.endsWith('駅')) return null;
+  const at = near ? { lat: near.lat.toFixed(2), lon: near.lon.toFixed(2) } : {};
+  const list = await ask(PHOTON, { q: `${name}駅`, limit: 10, lang: 'default', countrycode: 'JP', osm_tag: 'railway:station', ...at }).then(fromPhoton).catch(() => []);
+  const p = list.find((o) => inJapan(o) && plain(o.name.replace(/駅$/, '')) === plain(name));
+  return p ? { ...p, name: `${name}駅` } : null;
+}
+
 // 種類で、近い順に探す
 async function nearby(kind, base) {
   const [label, ...tags] = KINDS[kind], at = { lat: base.lat.toFixed(2), lon: base.lon.toFixed(2) };
@@ -71,7 +84,7 @@ const plain = (s) => s.normalize('NFKC').toLowerCase().replace(/[\s\-‐−ー�
 export async function find({ kind, words, place }, near) {
   let base = near;
   if (place) {
-    base = (await search(place, near))[0];
+    base = await station(place, near) ?? (await search(place, near))[0];
     if (!base) throw new Error(`「${place}」が見つかりませんでした。`);
   }
   const around = place ? base.name : '';
@@ -82,4 +95,26 @@ export async function find({ kind, words, place }, near) {
   if (words) return { places: await search(words, base), around };
   if (kind && !base) throw new Error('現在地が分からないため、近くを探せません。場所の名前も一緒に話してください。');
   return { places: place && !kind ? [base] : [], around: kind ? around : '' };
+}
+
+// 「エネオス」と「氏家西SS」のように、店の名前に店舗名を足す
+export function withBranch(name, branch) {
+  const b = (branch ?? '').normalize('NFKC').split(';')[0].trim();
+  if (!b || plain(name).includes(plain(b))) return name;
+  return plain(b).startsWith(plain(name)) ? b : `${name} ${b}`;
+}
+const branches = new Map(); // 一度尋ねた店は、もう尋ねない
+// 地図のデータに店舗名があれば足す。取れなくても、元の名前のまま使える
+export async function addBranches(places) {
+  const ids = places.map((p) => p.id).filter((id) => id && !branches.has(id));
+  if (ids.length) {
+    try {
+      const res = await fetch(`${LOOKUP}?${new URLSearchParams({ osm_ids: ids.join(), format: 'jsonv2', extratags: 1, addressdetails: 0 })}`, { signal: AbortSignal.timeout(2500) });
+      if (res.ok) {
+        for (const x of await res.json()) branches.set(`${x.osm_type[0].toUpperCase()}${x.osm_id}`, x.extratags?.['branch:ja'] ?? x.extratags?.branch ?? '');
+        for (const id of ids) if (!branches.has(id)) branches.set(id, '');
+      }
+    } catch { /* 店舗名なしで出す */ }
+  }
+  return places.map((p) => ({ ...p, name: withBranch(p.name, branches.get(p.id)) }));
 }

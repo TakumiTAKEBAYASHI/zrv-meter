@@ -1,6 +1,6 @@
 // 目的地を選ぶ画面と、選んだ目的地の保存（この端末のブラウザ内だけ）
 import { askReason, listenAndFind } from './map-ask.js';
-import { KINDS, distanceText, search, toward } from './places.js';
+import { KINDS, addBranches, distanceText, search, toward } from './places.js';
 
 const STORE = 'zrv-dest', RECENT = 'zrv-dest-recent';
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -73,7 +73,7 @@ export class Destination {
     const turn = ++this.turn;
     this.#show([], '検索しています…');
     try {
-      const found = await search(q, this.here());
+      const found = await addBranches(await search(q, this.here()));
       if (turn === this.turn) this.#show(found, found.length ? `「${q}」の検索結果` : '見つかりませんでした。別の言葉か、住所で試してください。');
     } catch { if (turn === this.turn) this.#show([], '検索できませんでした。通信状況を確認して、もう一度試してください。'); }
   }

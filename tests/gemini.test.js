@@ -42,3 +42,12 @@ test('種類・店名・別の場所の周りで探す', async () => {
     await assert.rejects(find({ kind: 'fuel', place: 'なし' }, here), /見つかりません/);
   });
 });
+
+test('駅名は、バス停や交番ではなく駅を基準にする。駅がなければ普通に探す', async () => {
+  const web = async (url) => {
+    const q = new URL(url).searchParams, rail = q.get('osm_tag') === 'railway:station';
+    return reply(200, { features: q.get('q') === '氏家駅' ? (rail ? [spot('氏家', 36.68, 139.96)] : [spot('氏家駅前交番', 36.7, 139.9)]) : rail ? [spot('SL 東京駅', 35.3, 137)] : [spot('道の駅', 36.1, 139.1)] });
+  };
+  const at = async (place) => { const [p] = (await find({ kind: '', words: '', place }, null)).places; return [p.name, p.lat]; };
+  await with_(web, async () => assert.deepEqual([await at('氏家駅'), await at('JR氏家駅'), await at('東京駅')], [['氏家駅', 36.68], ['氏家駅', 36.68], ['道の駅', 36.1]]));
+});

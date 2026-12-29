@@ -5,7 +5,7 @@ import { distanceText, toward } from './places.js';
 import { themeAt } from './sun.js';
 import { RoadPanel } from './highway-panel.js';
 import { onBand } from './slide.js';
-import { fit, leans } from './fit.js';
+import { fit, leans, scene } from './fit.js';
 import { mapIcons } from './map-icons.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
@@ -231,7 +231,7 @@ export class LiveMap {
     const { clientWidth: w, clientHeight: h } = this.box, card = this.box.querySelector('.live-map-ask'), r = card.getBoundingClientRect();
     const right = r.width ? w - (r.left - this.box.getBoundingClientRect().left) + 26 : 30;
     const pad = { left: 82, right, top: this.turn.style.display === 'none' ? 62 : 96, bottom: bottom + 44 };
-    return { pad, ...fit([at, ...this.picks], w - pad.left - pad.right, h - pad.top - pad.bottom, [ZOOM[0], 16]) };
+    return { pad, ...fit(scene(at, this.picks), w - pad.left - pad.right, h - pad.top - pad.bottom, [ZOOM[0], 16]) };
   }
 
   #back() {

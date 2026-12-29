@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceText, fromGsi, fromPhoton, isAddress, merge, search, toward } from '../js/places.js';
+import { distanceText, fromGsi, fromPhoton, isAddress, merge, search, toward, addBranches, withBranch } from '../js/places.js';
 
 const f = (name, lon, lat, rest = {}) => ({ geometry: { coordinates: [lon, lat] }, properties: { name, ...rest } });
 
@@ -44,4 +44,17 @@ test('検索: 現在地は約1km単位に丸めて送り、片方が失敗して
     globalThis.fetch = async () => { throw new Error('offline'); };
     await assert.rejects(search('役所', null));
   } finally { globalThis.fetch = old; }
+});
+
+test('店舗名を足す。重なりは省き、取れないときは元の名前のまま。同じ店は2度尋ねない', async () => {
+  assert.deepEqual([withBranch('ENEOS', '氏家西SS'), withBranch('Esso', 'ESSO Express 下川俣SS'), withBranch('ENEOS不動前SS', '不動前SS'), withBranch('ローソン', undefined)], ['ENEOS 氏家西SS', 'ESSO Express 下川俣SS', 'ENEOS不動前SS', 'ローソン']);
+  const old = globalThis.fetch, asked = [];
+  globalThis.fetch = async (u) => { asked.push(new URL(u).searchParams.get('osm_ids')); return { ok: true, json: async () => [{ osm_type: 'node', osm_id: 1, extratags: { branch: '駅前店' } }, { osm_type: 'way', osm_id: 2, extratags: null }] }; };
+  const places = [{ name: 'A', id: 'N1' }, { name: 'B', id: 'W2' }, { name: 'C', id: '' }];
+  assert.deepEqual((await addBranches(places)).map((p) => p.name), ['A 駅前店', 'B', 'C']);
+  await addBranches(places);
+  assert.deepEqual(asked, ['N1,W2']);
+  globalThis.fetch = async () => { throw new Error('圏外'); };
+  assert.deepEqual((await addBranches([{ name: 'D', id: 'N9' }])).map((p) => p.name), ['D']);
+  globalThis.fetch = old;
 });
