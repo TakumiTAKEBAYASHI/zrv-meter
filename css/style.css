@@ -214,7 +214,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .band-unit { fill: var(--ink2); font-size: 15px; font-weight: 400; }
 #cluster-svg .wide-hint { opacity: 0; }
 #cluster.map-on .wide-hint, #cluster.map-on .map-hint { visibility: hidden; }
-#live-map.wide { border-radius: 0; cursor: default; }
+#live-map.wide { position: fixed; inset: 0; border-radius: 0; cursor: default; }
 /* 指で動かした地図を自車へ戻すボタンと、メーターへ戻すつまみ */
 .live-map-back, .live-map-grip, .live-map-zoom { display: none; position: absolute; }
 .wide .live-map-back:not([hidden]) { display: flex; align-items: center; gap: 6px; left: calc(max(8px, env(safe-area-inset-left)) + 168px); bottom: calc(var(--band) + 16px); min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #1668d8; color: #fff; font-size: 16px; font-weight: 700; }

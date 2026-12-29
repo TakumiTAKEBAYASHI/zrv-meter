@@ -466,14 +466,15 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       const w = svg.clientWidth, h = svg.clientHeight, k = Math.min(w / 1000, h / 480);
       const css = { left: (w - 1000 * k) / 2 + 352 * k, top: (h - 480 * k) / 2 + 322 * k, width: 296 * k, height: 144 * k };
       if (wide) {
-        const r = svg.getBoundingClientRect(); // 画面の余白まで広げる
-        Object.assign(css, { left: -r.left, top: -r.top, width: innerWidth, height: innerHeight });
-        map.box.style.setProperty('--band', `${innerHeight - r.top - (h - 480 * k) / 2 - BAND * k}px`);
+        // 画面いっぱいに広げるのはcssに任せる。iPhoneでは、回した直後の innerWidth などが前の向きのままのことがある
+        for (const name of Object.keys(css)) css[name] = null;
+        map.box.style.setProperty('--band', `${map.box.getBoundingClientRect().bottom - svg.getBoundingClientRect().top - (h - 480 * k) / 2 - BAND * k}px`);
         map.box.style.setProperty('--dome', `${36 * k}px`); // 中央の、速度の盛り上がり
       } else map.box.style.setProperty('--band', '0px');
-      for (const [name, v] of Object.entries(css)) map.box.style[name] = `${v}px`;
+      for (const [name, v] of Object.entries(css)) map.box.style[name] = v == null ? '' : `${v}px`;
     };
-    new ResizeObserver(place).observe(svg);
+    const resized = new ResizeObserver(place);
+    for (const node of [svg, map.box]) resized.observe(node);
     const squeeze = (m) => {
       const turned = (wide > 0) !== (m > 0);
       wide = m;
