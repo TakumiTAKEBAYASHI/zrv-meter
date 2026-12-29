@@ -10,6 +10,7 @@ import { buildCluster } from './cluster.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
+import { QUIET, micReason, record as recordMic } from './mic.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { keyFrom, readQr } from './qr.js';
 import { Voice } from './voice.js';
@@ -312,7 +313,7 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
-  $('info').textContent, sensor.info(), ...scanResult, probeReport, '', logText(),
+  $('info').textContent, sensor.info(), ...scanResult, probeReport, micReport, '', logText(),
 ].join('\n');
 
 // ---- シフトレンジ・ランプの読み取り方を調べる ----
@@ -328,7 +329,7 @@ const PROBES = {
     pose: (t, id) => { t.range = id && 'P'; t.lamp = id; },
   },
 };
-let probeReport = '';
+let probeReport = '', micReport = '';
 let probing = null; // { probe, step, of, reading }
 function probeAsk() {
   const { steps } = probing.kind;
@@ -626,6 +627,30 @@ $('tab-diag').onclick = () => show(true);
 $('scan').onclick = scan;
 $('copy').onclick = copy;
 $('save').onclick = save;
+// ---- マイクを確かめる ----
+let micTurn = 0;
+const micSound = $('mic-sound');
+function dropSound() { micSound.pause(); if (micSound.src) URL.revokeObjectURL(micSound.src); micSound.removeAttribute('src'); micSound.hidden = true; }
+async function tryMic() {
+  const turn = ++micTurn, say = (text) => { if (turn === micTurn) $('mic-text').textContent = text; };
+  dropSound();
+  $('mic-panel').hidden = false;
+  $('mic').disabled = $('mic-again').disabled = true;
+  say('マイクの許可を聞かれたら「許可」を押してください。');
+  try {
+    const r = await recordMic(4000, () => say('録音中です。4秒間、何か話してください。'));
+    const heard = r.peak >= QUIET;
+    micReport = `マイク: ${heard ? '使える' : '録音できたが無音'}（${r.type || '形式不明'} ${Math.round(r.size / 1024)}KB ${r.seconds.toFixed(1)}秒 最大音量${Math.round(r.peak * 100)}%）`;
+    if (turn === micTurn) { micSound.src = URL.createObjectURL(r.wav); micSound.hidden = false; }
+    say(`${heard ? 'マイクを使えます！ 下の再生ボタンで、声が聞こえるか確かめてください。' : '録音はできましたが、音が入っていません。もう一度、近くで話してみてください。'}\n${micReport}`);
+  } catch (e) {
+    micReport = `マイク: ${micReason(e)}（${e?.name ?? ''}）`;
+    say(`${micReport}\niPhoneの「設定」でこのブラウザのマイクを確かめ、許可してからもう一度試してください。項目がなければ、このブラウザではマイクを使えません。`);
+  }
+  $('mic').disabled = $('mic-again').disabled = false;
+}
+$('mic').onclick = $('mic-again').onclick = tryMic;
+$('mic-close').onclick = () => { micTurn++; dropSound(); $('mic-panel').hidden = true; };
 $('probe').onclick = () => startProbe(PROBES.shift);
 $('lamp-probe').onclick = () => startProbe(PROBES.lamp);
 $('probe-read').onclick = probeStep;

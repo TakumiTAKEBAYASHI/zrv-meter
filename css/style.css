@@ -346,7 +346,10 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 #record[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #ff5a4e; }
 
 /* 画面の撮影とシフトレンジの調査 */
-#probe-text { font-size: 17px; }
+#probe-text, #mic-text { font-size: 17px; }
+#mic-text { white-space: pre-line; }
+#mic-sound { display: block; width: 100%; margin: 10px 0; }
+#mic-sound[hidden] { display: none; }
 #probe-result { margin-top: 10px; font: 13px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 #shot-panel { position: fixed; z-index: 2; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: #000; }
 #shot-image { flex: 1; min-height: 0; object-fit: contain; -webkit-touch-callout: default; }
