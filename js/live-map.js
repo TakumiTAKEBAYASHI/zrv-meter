@@ -348,6 +348,8 @@ export class LiveMap {
     const pitch = wide && this.tilt && !this.north ? PITCH : 0;
     this.pitch = Math.abs(pitch - this.pitch) < 0.2 || !wide ? pitch : this.pitch + (pitch - this.pitch) * (1 - Math.exp(-dt / 0.2));
     this.box.classList.toggle('tilted', pitch > 0);
+    const towers = this.pitch > 1; // 真上から見るときは、立体の建物を描かない
+    if (this.painted && towers !== this.towers) { this.towers = towers; this.map.setLayoutProperty('tower', 'visibility', towers ? 'visible' : 'none'); }
     this.pad = { top, bottom };
     this.#camera(at);
     this.#drawDest(at, left, routeNote);
