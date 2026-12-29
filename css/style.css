@@ -286,7 +286,16 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-ask ol:empty { display: none; }
 .live-map-ask li button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 50px; margin-top: 5px; padding: 0 14px; border-radius: 12px; text-align: left; }
 .live-map-ask li button:active { background: #1668d8; }
-.live-map-ask b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.live-map-ask em { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #1668d8; font-size: 14px; font-style: normal; font-weight: 700; line-height: 24px; text-align: center; }
+.live-map-ask li button:active em { background: #0c3f86; }
+.live-map-picks button { position: absolute; width: 94px; min-height: 94px; height: 94px; margin: -47px; padding: 0; border: 0; background: none; pointer-events: none; }
+.live-map-picks path { pointer-events: auto; }
+.live-map-picks text { pointer-events: none; }
+.live-map-picks svg { display: block; width: 94px; height: 94px; } /* 中心がピンの先 */
+.live-map-picks path { fill: #1668d8; stroke: #fff; stroke-width: 1.8; }
+.live-map-picks text { fill: #fff; font-size: 14px; font-weight: 700; }
+#live-map:not(.wide) .live-map-picks { display: none; }
+.live-map-ask b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
 .live-map-ask li span { flex: none; font-size: 16px; font-variant-numeric: tabular-nums; }
 /* 高速道路のこの先の施設 */
 .live-map-road { display: none; }

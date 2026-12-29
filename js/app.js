@@ -518,7 +518,7 @@ document.addEventListener('click', () => voice.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) voice.stop(); });
 showVoice();
 const mapAsk = new MapAsk(document.querySelector('.live-map-talk'), document.querySelector('.live-map-ask'), {
-  voice: ears, here: () => hereNow, choose: (place) => dest.set(place),
+  voice: ears, here: () => hereNow, choose: (place) => dest.set(place), preview: (places, choose) => liveMap.overview(places, choose),
   setup: () => { if (dest.open()) dest.askKey(); else mapAsk.tell('停車してから、もう一度押してください。Gemini のキーの入れ方を案内します。'); },
   say: (text) => { if (voice.on) voice.speak(text); },
 });

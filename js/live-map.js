@@ -5,6 +5,7 @@ import { distanceText, toward } from './places.js';
 import { themeAt } from './sun.js';
 import { RoadPanel } from './highway-panel.js';
 import { onBand } from './slide.js';
+import { fit, leans } from './fit.js';
 import { mapIcons } from './map-icons.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
@@ -55,6 +56,7 @@ export class LiveMap {
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <div class="live-map-road" role="button" tabindex="0" aria-label="この先の施設" aria-expanded="false" hidden><p><b></b><span></span></p><ol></ol></div>
       <button class="live-map-talk" aria-label="話して探す"><svg viewBox="0 0 24 24"><path d="M10,2.5Q11,11 19.5,12Q11,13 10,21.5Q9,13 0.5,12Q9,11 10,2.5Z"/><path d="M19.2,1.8Q19.6,5 22.8,5.4Q19.6,5.8 19.2,9Q18.8,5.8 15.6,5.4Q18.8,5 19.2,1.8Z"/></svg></button>
+      <div class="live-map-picks"></div>
       <div class="live-map-ask" role="dialog" aria-label="話して探す" hidden><div><button class="ask-mic" aria-label="話す"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5,11.5A6.5,6.5 0 0 0 18.5,11.5M12,18V21.5M8.5,21.5H15.5"/></svg></button><p role="status"></p><button class="ask-close" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6,6L18,18M18,6L6,18"/></svg></button></div><ol></ol></div>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
       <button class="live-map-tilt" aria-label="地図の見え方"><span></span></button>
@@ -71,10 +73,12 @@ export class LiveMap {
     this.turn = box.querySelector('.live-map-turn');
     this.turnShown = '';
     this.#drawTurn(null);
-    this.pan = null; // 指で動かしている間の { lon, lat, bearing, at: 最後に触った時刻, back: 自車へ戻る途中か, follow: 縮尺だけ変えて自車を追うか, zoom: ボタンで決めた縮尺 }
+    this.pan = null; // 指で動かしている間の { lon, lat, bearing, at: 最後に触った時刻, back: 自車へ戻る途中か, follow: 縮尺だけ変えて自車を追うか, zoom: ボタンで決めた縮尺, over: 候補の全体を写しているか, pad: そのときの余白 }
     this.backButton = box.querySelector('.live-map-back');
     this.backButton.onclick = (e) => { e.stopPropagation(); this.#back(); };
     for (const b of box.querySelectorAll('.live-map-zoom button')) b.onclick = (e) => { e.stopPropagation(); this.#step(Number(b.dataset.step)); };
+    this.picks = []; // 番号のピンを立てた候補
+    this.pickBox = box.querySelector('.live-map-picks');
     this.#hold(hold);
     this.#drag();
     this.map = null;
@@ -169,7 +173,7 @@ export class LiveMap {
         if (fingers.size < 2 && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) return;
         start = null;
         const c = this.map.getCenter();
-        this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing };
+        this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing, pad: this.pan?.pad };
       }
       if (!this.pan) return;
       Object.assign(this.pan, { at: Date.now(), back: false, zoom: null });
@@ -196,9 +200,38 @@ export class LiveMap {
   #step(by) {
     if (!this.map || !this.last || this.zoom == null) return;
     if (!this.pan || this.pan.back) this.pan = { lon: this.last.lon, lat: this.last.lat, bearing: this.bearing, follow: true };
+    this.pan.over = false;
     const zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], (this.pan.zoom ?? this.zoom) + by));
     Object.assign(this.pan, { zoom, at: Date.now() });
     this.backButton.hidden = false;
+  }
+
+  // 候補を番号のピンで示し、自車と一緒に真上から写す。空なら元に戻す。choose: (候補) => {}
+  overview(places, choose) {
+    const was = this.picks.length;
+    this.picks = places;
+    this.pickBox.replaceChildren(...places.map((p, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = `<svg viewBox="-34 -34 68 68"><g><path d="M0,0C-3,-8 -11,-12 -11,-20A11,11 0 1 1 11,-20C11,-12 3,-8 0,0Z"/><text y="4.8" text-anchor="middle">${i + 1}</text></g></svg>`;
+      b.setAttribute('aria-label', `${i + 1} ${p.name}`);
+      b.style.display = 'none';
+      b.style.zIndex = places.length - i;
+      b.onclick = (e) => { e.stopPropagation(); choose(p); };
+      return b;
+    }));
+    if (places.length && this.map && this.last) {
+      const c = this.map.getCenter();
+      this.pan = { lon: c.lng, lat: c.lat, bearing: 0, at: Date.now(), over: true, pad: this.pad };
+      this.backButton.hidden = true;
+    } else if (was) this.#back();
+  }
+
+  // 候補の全体を写すときの、中心・縮尺・余白。左のボタン・右の候補・曲がり角の案内・下の帯をよける
+  #whole(at, bottom) {
+    const { clientWidth: w, clientHeight: h } = this.box, card = this.box.querySelector('.live-map-ask'), r = card.getBoundingClientRect();
+    const right = r.width ? w - (r.left - this.box.getBoundingClientRect().left) + 26 : 30;
+    const pad = { left: 82, right, top: this.turn.style.display === 'none' ? 62 : 96, bottom: bottom + 44 };
+    return { pad, ...fit([at, ...this.picks], w - pad.left - pad.right, h - pad.top - pad.bottom, [ZOOM[0], 16]) };
   }
 
   #back() {
@@ -214,11 +247,11 @@ export class LiveMap {
   }
 
   #camera(at) {
-    const { lon, lat } = this.pan ?? at, { top, bottom } = this.pad;
-    const key = [lat.toFixed(6), lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), this.pitch.toFixed(1), top, bottom].join();
+    const { lon, lat } = this.pan ?? at, { top, bottom, left, right } = this.pad;
+    const key = [lat.toFixed(6), lon.toFixed(6), this.bearing.toFixed(1), this.zoom.toFixed(2), this.pitch.toFixed(1), top, bottom, left, right].join();
     if (key !== this.key) { // 停車中は描き直さない
       this.key = key;
-      this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
+      this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: this.pad });
     }
     this.#drawMarks(lat, lon);
     const p = this.pan && !this.pan.follow && this.#spot(at.lon, at.lat);
@@ -226,6 +259,14 @@ export class LiveMap {
     this.here.style.left = p ? `${p.x}px` : '';
     this.here.style.top = p ? `${p.y}px` : `calc(50% + ${(top - bottom) / 2}px)`;
     this.#drawPin(at);
+    const spots = this.picks.map((s) => this.#spot(s.lon, s.lat)), lean = leans(spots);
+    spots.forEach((q, i) => {
+      const { style, firstChild: { firstChild: g } } = this.pickBox.children[i];
+      g.setAttribute('transform', `rotate(${lean[i]})`);
+      g.lastChild.setAttribute('transform', `translate(0 -20) rotate(${-lean[i]})`); // 番号はまっすぐに
+      style.display = q ? '' : 'none';
+      if (q) { style.left = `${q.x}px`; style.top = `${q.y}px`; }
+    });
   }
 
   // 信号と店の印。小さい地図には出さない。信号は、見ているところの周りだけを地図に渡す
@@ -353,7 +394,7 @@ export class LiveMap {
     const wide = this.box.classList.contains('wide');
     if (this.pan && !wide) { this.pan = null; this.backButton.hidden = true; }
     const { pan } = this;
-    if (pan && !pan.back && kmh > 5 && now - pan.at > RETURN_MS) this.#back();
+    if (pan && !pan.back && !pan.pad && kmh > 5 && now - pan.at > RETURN_MS) this.#back();
     if (pan?.back) {
       const k = Math.exp(-dt / 0.15);
       pan.dLon *= k;
@@ -361,6 +402,13 @@ export class LiveMap {
       pan.lon = at.lon + pan.dLon;
       pan.lat = at.lat + pan.dLat;
       if (Math.hypot(pan.dLon, pan.dLat) < 1e-5 && Math.abs(zoomFor(kmh) - this.zoom) < 0.05) this.pan = null;
+    }
+    const whole = this.pan?.over && !this.pan.back ? this.#whole(at, this.#band()) : null;
+    if (whole) { // なめらかに寄せる
+      const k = 1 - Math.exp(-dt / 0.18);
+      this.pan.lon += (whole.lon - this.pan.lon) * k;
+      this.pan.lat += (whole.lat - this.pan.lat) * k;
+      Object.assign(this.pan, { zoom: whole.zoom, pad: whole.pad });
     }
     const free = this.pan && !this.pan.back; // 動かしている間は、向きと縮尺を保つ
     if (free && this.pan.follow) Object.assign(this.pan, { lon: at.lon, lat: at.lat });
@@ -371,12 +419,13 @@ export class LiveMap {
     else this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / (this.pan ? 0.25 : 1.5)));
     const bottom = this.#band();
     const top = this.north ? 0 : (this.box.clientHeight - bottom) * (wide ? 0.46 : 0.36); // 進行方向が上のときは、前を広く見せる
-    const pitch = wide && this.tilt && !this.north ? PITCH : 0;
+    const pitch = wide && this.tilt && !this.north && !(free && this.pan.pad) ? PITCH : 0;
     this.pitch = Math.abs(pitch - this.pitch) < 0.2 || !wide ? pitch : this.pitch + (pitch - this.pitch) * (1 - Math.exp(-dt / 0.2));
     this.box.classList.toggle('tilted', pitch > 0);
     const towers = this.solid && this.pitch > 1; // 真上から見るときは、立体の建物を描かない
     if (this.painted && towers !== this.towers) { this.towers = towers; this.map.setLayoutProperty('tower', 'visibility', towers ? 'visible' : 'none'); }
-    this.pad = { top, bottom };
+    const pad = (free && this.pan.pad) || { top, bottom, left: 0, right: 0 }, ease = this.pad && this.pan && (this.pan.pad || this.pan.back) ? 1 - Math.exp(-dt / 0.18) : 1;
+    this.pad = Object.fromEntries(Object.entries(pad).map(([k, v]) => [k, ease === 1 || Math.abs(v - this.pad[k]) < 0.5 ? v : this.pad[k] + (v - this.pad[k]) * ease]));
     this.#camera(at);
     this.#drawDest(at, left, routeNote);
     this.#drawTurn(this.dest ? left?.next : null, kmh);

@@ -23,9 +23,9 @@ export function spoken(places, here) {
 }
 
 export class MapAsk {
-  // voice: { ready, hear }、here: () => 現在地、choose: (場所) => {}、setup: () => キーがないとき、say: (文) => 読み上げ
-  constructor(button, card, { voice, here, choose, setup, say }) {
-    Object.assign(this, { button, card, voice, here, choose, setup, say, turn: 0 });
+  // voice: { ready, hear }、here: () => 現在地、choose: (場所) => {}、preview: (候補, 選んだとき) => 地図で示す（空なら消す）、setup: () => キーがないとき、say: (文) => 読み上げ
+  constructor(button, card, { voice, here, choose, preview, setup, say }) {
+    Object.assign(this, { button, card, voice, here, choose, preview, setup, say, turn: 0 });
     this.text = card.querySelector('p');
     this.list = card.querySelector('ol');
     button.onclick = (e) => { e.stopPropagation(); this.#start(); };
@@ -43,22 +43,27 @@ export class MapAsk {
     clearTimeout(this.timer);
     this.card.hidden = true;
     this.button.hidden = false;
+    this.preview([]);
   }
 
   #show(text, state, places = []) {
     this.text.textContent = text;
     this.card.dataset.state = state;
     const here = this.here();
-    this.list.replaceChildren(...places.map((p) => {
-      const item = document.createElement('li'), pick = document.createElement('button'), name = document.createElement('b'), far = document.createElement('span');
+    this.list.replaceChildren(...places.map((p, i) => {
+      const item = document.createElement('li'), pick = document.createElement('button'), mark = document.createElement('em'), name = document.createElement('b'), far = document.createElement('span');
+      mark.textContent = i + 1;
       name.textContent = p.name;
       far.textContent = here ? distanceText(toward(here, p).m) : '';
-      pick.append(name, far);
-      pick.onclick = () => { this.close(); this.choose({ name: p.name, detail: p.detail, lat: p.lat, lon: p.lon }); };
+      pick.append(mark, name, far);
+      pick.onclick = () => this.#pick(p);
       item.append(pick);
       return item;
     }));
+    this.preview(places, (p) => this.#pick(p));
   }
+
+  #pick(p) { this.close(); this.choose({ name: p.name, detail: p.detail, lat: p.lat, lon: p.lon }); }
 
   #leave(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.close(), ms); }
 
