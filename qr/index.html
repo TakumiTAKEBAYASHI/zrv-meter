@@ -16,8 +16,8 @@ canvas { display: block; width: min(100%, 420px); margin: 16px auto; image-rende
 </head>
 <body>
 <h1>キーをQRコードにする</h1>
-<p>PCで openrouteservice のキーを貼ると、QRコードになります。メーターの「目的地」→「ルートの設定」→「QRコードを読み取る」で、この画面を撮ってください。</p>
-<textarea id="key" rows="4" autocomplete="off" spellcheck="false" aria-label="openrouteservice のキー" placeholder="ここにキーを貼る"></textarea>
+<p>PCで openrouteservice か Gemini のキーを貼ると、QRコードになります。メーターの「目的地」→「ルートの設定」か「音声検索の設定」→「QRコードを読み取る」で、この画面を撮ってください。</p>
+<textarea id="key" rows="4" autocomplete="off" spellcheck="false" aria-label="キー" placeholder="ここにキーを貼る"></textarea>
 <p id="state" role="status"></p>
 <canvas id="code" role="img" aria-label="キーのQRコード" hidden></canvas>
 <p>キーはこの画面の中だけで使い、送信も保存もしません。QRコードはキーそのものなので、人に見せず、読み取ったらこのページを閉じてください。</p>

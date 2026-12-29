@@ -335,10 +335,16 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 #dest-panel summary { padding: 10px 0; font-weight: 600; }
 #dest-panel label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 #dest-panel label input { width: 22px; height: 22px; }
-#route-state { font-size: 14px; }
-#route-key { flex: 1; min-width: 0; resize: none; padding: 10px 12px; border: 0; border-radius: 10px; background: #1a1e26; color: inherit; font: 16px/1.5 ui-monospace, Menlo, monospace; word-break: break-all; }
-#route-key.masked { -webkit-text-security: disc; }
-#route-count { margin-left: 12px; font-size: 14px; }
+#route-state, #gemini-state { font-size: 14px; }
+#route-key, #gemini-key { flex: 1; min-width: 0; resize: none; padding: 10px 12px; border: 0; border-radius: 10px; background: #1a1e26; color: inherit; font: 16px/1.5 ui-monospace, Menlo, monospace; word-break: break-all; }
+#route-key.masked, #gemini-key.masked { -webkit-text-security: disc; }
+#route-count, #gemini-count { margin-left: 12px; font-size: 14px; }
+.dest-mic { flex: none; width: 48px; padding: 0; }
+.dest-mic svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.dest-mic rect { fill: currentColor; }
+.dest-mic[aria-pressed="true"] { background: #d8281c; color: #fff; animation: mic-on 1.2s ease-in-out infinite; }
+@keyframes mic-on { 50% { box-shadow: 0 0 0 6px rgba(216, 40, 28, .35); } }
+@media (prefers-reduced-motion: reduce) { .dest-mic { animation: none !important; } }
 .dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
 .dest-note a { color: inherit; }
 

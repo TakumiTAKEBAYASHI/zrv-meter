@@ -10,9 +10,10 @@ import { buildCluster } from './cluster.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
+import { geminiKey, isGeminiKey, testGemini, understand } from './gemini.js';
+import { keyForm } from './key-form.js';
 import { QUIET, micReason, record as recordMic } from './mic.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
-import { keyFrom, readQr } from './qr.js';
 import { Voice } from './voice.js';
 import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
@@ -463,50 +464,40 @@ let hereNow = null;
 const dest = new Destination($('dest-panel'), {
   here: () => hereNow,
   locked: () => !isDemo && poller?.get(0x0d) > 0, // 走行中は操作させない
+  // 話した言葉を検索の言葉に直す。stop: 録音を終える合図
+  voice: {
+    ready: () => !!geminiKey.get(),
+    hear: async (stop, step) => {
+      let r;
+      voice.stop(); // 案内の声を拾わない
+      try { r = await recordMic(10000, () => step('listen'), { stop, untilQuiet: true }); } catch (e) { throw new Error(micReason(e)); }
+      if (r.peak < QUIET) throw new Error('声が聞こえませんでした。もう一度話してください。');
+      step('think');
+      return understand(r.wav, geminiKey.get());
+    },
+  },
   changed: (place) => { liveMap.dest = place; guide.set(place); },
 });
 const guide = new RouteGuide((points) => liveMap.setRoute(points, ROUTE_CREDIT));
 liveMap.dest = dest.at;
 guide.set(dest.at);
-// ルートの設定。キーは画面に出さず、診断結果にも入れない
-const showKey = (text) => { $('route-state').textContent = text ?? (guide.key ? 'キーは設定済みです。' : 'キーがないので、直線距離だけを表示します。'); $('route-forget').hidden = !guide.key; };
+// ルートと音声検索の設定。キーは画面に出さず、診断結果にも入れない
 $('route-tolls').checked = guide.avoidTolls;
 $('route-tolls').onchange = (e) => guide.setAvoidTolls(e.target.checked);
-$('route-forget').onclick = () => { guide.setKey(''); showKey('キーを消しました。'); };
-// 貼り付けできない端末では、手入力やカメラでの読み取りになる。確かめやすいよう文字と数を見せ、混ざった空白や改行は除く
-const typedKey = () => $('route-key').value.replace(/\s/g, '');
-const typing = () => { const n = typedKey().length; $('route-count').textContent = n ? `${n}文字` : ''; $('route-key').classList.toggle('masked', !$('route-show').checked); };
-$('route-key').oninput = $('route-show').onchange = typing;
-$('route-form').onsubmit = async (e) => {
-  e.preventDefault();
-  const key = typedKey();
-  if (!key) return;
-  showKey('確かめています…');
-  try {
+keyForm('route', {
+  get: () => guide.key, set: (key) => guide.setKey(key), empty: 'キーがないので、直線距離だけを表示します。',
+  refuse: (key) => isGeminiKey(key) && 'これは Gemini のキーのようです。下の「音声検索の設定」に入れてください。どこにも送っていません。',
+  check: async (key) => {
     // 自分の位置は送らず、東京駅から東京タワーまでで試す
     const r = await fetchRoute({ lat: 35.6812, lon: 139.7671 }, { lat: 35.6586, lon: 139.7454 }, key);
-    $('route-key').value = '';
-    $('route-show').checked = false;
-    typing();
-    guide.setKey(key);
-    showKey(`使えます（試し: 東京駅→東京タワー ${(r.meters / 1000).toFixed(1)}km）。保存しました。`);
-  } catch (error) { showKey(`保存していません。${error.message}`); }
-};
-$('route-qr').onclick = () => $('route-photo').click();
-$('route-photo').onchange = async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  showKey('QRコードを読み取っています…');
-  try {
-    const text = await readQr(file), key = keyFrom(text);
-    if (!key) return showKey(text ? 'キーのQRコードではないようです。' : 'QRコードが見つかりません。画面いっぱいに、まっすぐ撮り直してください。');
-    $('route-key').value = key;
-    typing();
-    $('route-form').requestSubmit();
-  } catch { showKey('画像を読み取れませんでした。もう一度撮ってください。'); }
-};
-showKey();
+    return `使えます（試し: 東京駅→東京タワー ${(r.meters / 1000).toFixed(1)}km）。保存しました。`;
+  },
+});
+keyForm('gemini', {
+  get: () => geminiKey.get(), set: (key) => geminiKey.set(key), empty: 'キーを入れると、マイクのボタンで話して探せます。',
+  refuse: (key) => !isGeminiKey(key) && 'Gemini のキーではないようです（AIza か AQ. で始まります）。どこにも送っていません。',
+  check: async (key) => { await testGemini(key); return '使えます。保存しました。上のマイクのボタンで探せます。'; },
+});
 $('dest').onclick = () => { dest.open(); };
 // 音声案内。地図の表示中に、次の曲がり角を話す
 const voice = new Voice();

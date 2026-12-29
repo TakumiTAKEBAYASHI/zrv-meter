@@ -32,10 +32,34 @@ async function openMic(devices) {
   } finally { clearTimeout(timer); }
 }
 
-// ms の間録音する。started: 録音が始まったとき。{ wav, peak, seconds, type, size } を返す
-export async function record(ms, started, devices = navigator.mediaDevices) {
+// 話し終わりを聞き分ける。まわりの音より大きい声のあと、静かになったら終わり
+export class Ear {
+  constructor() { this.floor = Infinity; this.loud = 0; this.spokeAt = null; }
+
+  // level: 音の大きさ（0〜1）。話し終わったら true
+  put(level, now) {
+    this.floor = Math.min(level, this.floor * 1.01); // 静かなときの大きさ
+    if (level > Math.max(0.012, this.floor * 3)) { if (++this.loud >= 3) this.spokeAt = now; } else this.loud = 0;
+    return this.spokeAt != null && now - this.spokeAt > 1300;
+  }
+}
+function listen(stream, quiet) {
+  try {
+    const sound = new AudioContext(), meter = sound.createAnalyser(), data = new Float32Array(meter.fftSize), ear = new Ear();
+    sound.createMediaStreamSource(stream).connect(meter);
+    sound.resume?.().catch(() => {});
+    const timer = setInterval(() => {
+      meter.getFloatTimeDomainData(data);
+      if (ear.put(Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length), performance.now())) quiet();
+    }, 80);
+    return () => { clearInterval(timer); sound.close().catch(() => {}); };
+  } catch { return () => {}; } // 聞き分けられなければ、時間かボタンで終える
+}
+
+// ms の間録音する。started: 録音が始まったとき、stop: 途中で終える合図（AbortSignal）、untilQuiet: 話し終わったら終える。{ wav, peak, seconds, type, size } を返す
+export async function record(ms, started, { devices = globalThis.navigator?.mediaDevices, stop, untilQuiet } = {}) {
   const stream = await openMic(devices);
-  let blob;
+  let blob, deaf = () => {};
   try {
     const type = TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
     const recorder = new MediaRecorder(stream, type ? { mimeType: type } : {}), parts = [];
@@ -43,10 +67,14 @@ export async function record(ms, started, devices = navigator.mediaDevices) {
     recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     recorder.start();
     started();
-    setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, ms);
+    const end = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+    setTimeout(end, ms);
+    if (untilQuiet) deaf = listen(stream, end);
+    if (stop?.aborted) end();
+    stop?.addEventListener('abort', end);
     await done;
     blob = new Blob(parts, { type: recorder.mimeType || type || '' });
-  } finally { stream.getTracks().forEach((t) => t.stop()); }
+  } finally { deaf(); stream.getTracks().forEach((t) => t.stop()); }
   if (!blob.size) throw new Error('録音が空です');
   const rate = 16000, sound = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer()); // 16kHzに直して読む
   const samples = sound.getChannelData(0), peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);

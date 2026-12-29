@@ -11,12 +11,21 @@ export function toward(a, b) {
 }
 export const distanceText = (m) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)}km`);
 
+// 種類で探せる施設。[呼び名, OpenStreetMap の種類…]
+export const KINDS = {
+  fuel: ['ガソリンスタンド', 'amenity:fuel'], convenience: ['コンビニ', 'shop:convenience'], parking: ['駐車場', 'amenity:parking'], toilets: ['トイレ', 'amenity:toilets'],
+  restaurant: ['飲食店', 'amenity:restaurant', 'amenity:fast_food'], cafe: ['カフェ', 'amenity:cafe'], supermarket: ['スーパー', 'shop:supermarket'], pharmacy: ['薬局', 'amenity:pharmacy', 'shop:chemist'],
+  hospital: ['病院', 'amenity:hospital', 'amenity:clinic'], charging: ['充電スタンド', 'amenity:charging_station'], hotel: ['ホテル', 'tourism:hotel'], bath: ['温泉・銭湯', 'amenity:public_bath'],
+  bank: ['銀行・ATM', 'amenity:bank', 'amenity:atm'], carwash: ['洗車場', 'amenity:car_wash'], station: ['駅', 'railway:station'],
+};
+
 export const isAddress = (q) => /[0-9０-９一二三四五六七八九十](丁目|番|号|-|−|ー|$)/.test(q) && /[都道府県市区町村郡]|丁目|番/.test(q);
 const inJapan = ({ lat, lon }) => lat > 20 && lat < 46 && lon > 122 && lon < 154;
 
-export function fromPhoton(json) {
-  const list = (json?.features ?? []).filter((f) => f.properties?.name).map(({ properties: p, geometry }) => ({
-    name: p.name, lat: geometry.coordinates[1], lon: geometry.coordinates[0],
+// label: 名前のない施設の呼び名
+export function fromPhoton(json, label = '') {
+  const list = (json?.features ?? []).filter((f) => f.properties?.name || label).map(({ properties: p, geometry }) => ({
+    name: p.name || label, lat: geometry.coordinates[1], lon: geometry.coordinates[0],
     detail: [...new Set([p.state, p.county, p.city, p.district ?? p.locality, p.street].filter(Boolean))].join(' '),
     stop: ['bus_stop', 'traffic_signals', 'bicycle_rental', 'dog_park'].includes(p.osm_value),
   }));
@@ -45,4 +54,32 @@ export async function search(q, near) {
   if (homes.length) return homes;
   // lang=default は現地の表記（日本語）
   return merge(fromPhoton(await ask(PHOTON, { q, limit: 10, lang: 'default', countrycode: 'JP', ...place })));
+}
+
+// 種類で、近い順に探す
+async function nearby(kind, base) {
+  const [label, ...tags] = KINDS[kind], at = { lat: base.lat.toFixed(2), lon: base.lon.toFixed(2) };
+  for (const radius of [5, 30]) {
+    const found = (await Promise.all(tags.map((t) => ask('https://photon.komoot.io/reverse', { ...at, radius, limit: 40, lang: 'default', osm_tag: t })))).flatMap((j) => fromPhoton(j, label)).filter(inJapan);
+    if (found.length) return found.sort((a, b) => toward(base, a).m - toward(base, b).m);
+  }
+  return [];
+}
+const plain = (s) => s.normalize('NFKC').toLowerCase().replace(/[\s\-‐−ー・]/g, '').replace(/eneos/g, 'エネオス').replace(/lawson/g, 'ロソン').replace(/familymart|ファミマ/g, 'ファミリマト');
+
+// 音声検索。place の周り（なければ現在地の周り）で、種類か言葉に合うものを探す。{ places, around: 周りを探した場所 }
+export async function find({ kind, words, place }, near) {
+  let base = near;
+  if (place) {
+    base = (await search(place, near))[0];
+    if (!base) throw new Error(`「${place}」が見つかりませんでした。`);
+  }
+  const around = place ? base.name : '';
+  if (kind && base) {
+    const all = await nearby(kind, base), same = words ? all.filter((p) => plain(p.name).includes(plain(words))) : all;
+    if (same.length) return { places: same.slice(0, 8), around };
+  }
+  if (words) return { places: await search(words, base), around };
+  if (kind && !base) throw new Error('現在地が分からないため、近くを探せません。場所の名前も一緒に話してください。');
+  return { places: place && !kind ? [base] : [], around: kind ? around : '' };
 }
