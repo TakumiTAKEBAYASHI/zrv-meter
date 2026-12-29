@@ -1,11 +1,11 @@
 // 走行中の地図。表示している間だけ、周辺の地図データを OpenFreeMap から読み込む（場所が配信元に伝わる）
 import { zoomFor } from './follow.js';
-import { CREDIT, THEMES, mapStyle } from './map-style.js';
+import { CREDIT, MARKS, THEMES, mapStyle } from './map-style.js';
 import { distanceText, toward } from './places.js';
 import { themeAt } from './sun.js';
 import { RoadPanel } from './highway-panel.js';
 import { onBand } from './slide.js';
-import { signalIcon } from './signal-icon.js';
+import { mapIcons } from './map-icons.js';
 import { isNear, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
@@ -217,7 +217,7 @@ export class LiveMap {
       this.key = key;
       this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
     }
-    this.#fillSignals(lat, lon);
+    this.#drawMarks(lat, lon);
     const p = this.pan && !this.pan.follow && this.#spot(at.lon, at.lat);
     this.here.style.display = this.pan && !this.pan.follow && !p ? 'none' : '';
     this.here.style.left = p ? `${p.x}px` : '';
@@ -225,12 +225,12 @@ export class LiveMap {
     this.#drawPin(at);
   }
 
-  // 見ているところの周りの信号だけを、地図に渡す。小さい地図には出さない
-  #fillSignals(lat, lon) {
+  // 信号と店の印。小さい地図には出さない。信号は、見ているところの周りだけを地図に渡す
+  #drawMarks(lat, lon) {
     const show = this.box.classList.contains('wide');
-    if (!this.painted || !this.signals?.points) return;
-    if (show !== this.signalsShown) { this.signalsShown = show; for (const id of ['signal', 'signal-name']) this.map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'); }
-    if (!show || (this.filled && toward(this.filled, { lat, lon }).m < REFILL_M)) return;
+    if (!this.painted) return;
+    if (show !== this.marksShown) { this.marksShown = show; for (const id of MARKS) this.map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'); }
+    if (!show || !this.signals?.points || (this.filled && toward(this.filled, { lat, lon }).m < REFILL_M)) return;
     this.filled = { lat, lon };
     this.map.getSource('signals').setData({ type: 'FeatureCollection', features: this.signals.around(lat, lon, SIGNAL_M)
       .map(({ s }) => ({ type: 'Feature', properties: { name: s.name }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) });
@@ -319,7 +319,7 @@ export class LiveMap {
       });
       map.on('error', (e) => { this.problem = e.error?.message ?? 'error'; }); // 圏外など。読めた範囲だけ表示する
       map.getCanvas().repaint = () => map.redraw(); // 画面の撮影で、消える前の絵を取り出すため
-      map.once('style.load', () => { map.addImage('signal', signalIcon(), { pixelRatio: 2 }); map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); }); // 周りの地図が届くのを待たずに、ルートを出す
+      map.once('style.load', () => { for (const [id, image] of Object.entries(mapIcons())) map.addImage(id, image, { pixelRatio: 2 }); map.getSource('route').setData(line(this.route)); this.painted = true; this.#paint(this.theme); }); // 周りの地図が届くのを待たずに、ルートを出す
       map.once('load', () => this.box.classList.add('ready'));
       this.map = map;
       this.problem = '';

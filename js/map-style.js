@@ -13,6 +13,8 @@ export const THEMES = {
   light: { name: '明るい', land: '#e9ecef', park: '#cbe5c6', water: '#a3cdee', building: '#d9dde2', tower: '#dfe4ea', rail: '#a596b3', small: '#ffffff', middle: '#ffffff', large: '#f7cf6b', highway: '#7cc79d', edge: '#ffffff', route: '#1668d8', major: '#1d2530', minor: '#4b5663', halo: '#ffffff' },
 };
 
+export const MARKS = ['signal', 'store', 'fuel'].flatMap((id) => [id, `${id}-name`]); // 広げた地図だけに出す層
+
 export function mapStyle(source, glyphs, theme = 'dark') {
   const c = THEMES[theme];
   const text = (color, size) => ({ paint: { 'text-color': color, 'text-halo-color': c.halo, 'text-halo-width': 1.6 }, size });
@@ -24,9 +26,13 @@ export function mapStyle(source, glyphs, theme = 'dark') {
     ...rest, paint, layout: { 'text-field': name, 'text-font': FONT, 'text-size': size, ...rest.layout },
   });
   const major = text(c.major, 12), minor = text(c.minor, 11);
-  // 信号。文字の有無は整数の縮尺でしか切り替えられないので、名前のある層を分ける
-  const signal = (id, zoom, layout) => ({ id, type: 'symbol', source: 'signals', ...zoom, paint: minor.paint, layout: {
-    visibility: 'none', 'icon-image': 'signal', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.65, 17, 1], 'icon-padding': 6, ...layout } });
+  // 信号と店の印。文字の有無は整数の縮尺でしか切り替えられないので、名前のある層を分ける。from: 印だけ、named: 名前つきにする縮尺
+  const mark = (id, from, named, rest) => {
+    const make = (name, zoom, layout) => ({ id: name, type: 'symbol', ...rest, ...zoom, paint: minor.paint, layout: { visibility: 'none', 'icon-image': id, 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.65, 17, 1], 'icon-padding': 6, ...layout } });
+    return [make(id, { minzoom: from, maxzoom: named }, {}),
+      make(`${id}-name`, { minzoom: named }, { 'text-field': name, 'text-font': FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.75], 'text-optional': true })];
+  };
+  const shop = (subclass) => ({ source: 'map', 'source-layer': 'poi', filter: ['==', ['get', 'subclass'], subclass] });
   return {
     version: 8, glyphs, light: { intensity: 0.25 }, sources: { map: source, route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, signals: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
     layers: [
@@ -45,9 +51,10 @@ export function mapStyle(source, glyphs, theme = 'dark') {
         paint: { 'fill-extrusion-color': c.tower, 'fill-extrusion-height': rise('render_height'), 'fill-extrusion-base': rise('render_min_height'), 'fill-extrusion-opacity': 0.82 } }),
       { id: 'route-edge', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': width(9, 6, 14, 10, 18, 26) } },
       { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.route, 'line-width': width(9, 3.5, 14, 6.5, 18, 18) } },
+      ...mark('store', 15, 15.7, shop('convenience')), // 重なったときは、後の層を優先して出す
+      ...mark('fuel', 14, 15.4, shop('fuel')),
       label('road-name', 'transportation_name', minor, { minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320 } }),
-      signal('signal', { minzoom: 15, maxzoom: 15.4 }, {}),
-      signal('signal-name', { minzoom: 15.4 }, { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.75], 'text-optional': true }),
+      ...mark('signal', 15, 15.4, { source: 'signals' }),
       label('station', 'poi', major, { minzoom: 13, filter: ['==', ['get', 'class'], 'railway'] }),
       label('town', 'place', minor, { filter: is('suburb', 'quarter', 'neighbourhood', 'village'), maxzoom: 16 }),
       label('city', 'place', major, { filter: is('city', 'town'), maxzoom: 14 }),
