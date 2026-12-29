@@ -44,6 +44,7 @@ export class LiveMap {
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
       <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
       <i class="live-map-grip"></i>
+      <div class="live-map-zoom"><button aria-label="地図を縮小" data-step="-1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7"/></svg></button><button aria-label="地図を拡大" data-step="1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7M0,-7V7"/></svg></button></div>
       <button class="live-map-back" hidden><svg viewBox="-12 -12 24 24"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg>現在地</button>
       <svg class="live-map-here" viewBox="-24 -24 48 48">${HERE}</svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
@@ -63,9 +64,10 @@ export class LiveMap {
     this.turn = box.querySelector('.live-map-turn');
     this.turnShown = '';
     this.#drawTurn(null);
-    this.pan = null; // 指で動かしている間の { lon, lat, bearing, at: 最後に触った時刻, back: 自車へ戻る途中か }
+    this.pan = null; // 指で動かしている間の { lon, lat, bearing, at: 最後に触った時刻, back: 自車へ戻る途中か, follow: 縮尺だけ変えて自車を追うか, zoom: ボタンで決めた縮尺 }
     this.backButton = box.querySelector('.live-map-back');
     this.backButton.onclick = (e) => { e.stopPropagation(); this.#back(); };
+    for (const b of box.querySelectorAll('.live-map-zoom button')) b.onclick = (e) => { e.stopPropagation(); this.#step(Number(b.dataset.step)); };
     this.#hold(hold);
     this.#drag();
     this.map = null;
@@ -156,7 +158,7 @@ export class LiveMap {
         this.pan = { lon: c.lng, lat: c.lat, bearing: this.bearing };
       }
       if (!this.pan) return;
-      Object.assign(this.pan, { at: Date.now(), back: false });
+      Object.assign(this.pan, { at: Date.now(), back: false, zoom: null });
       this.backButton.hidden = false;
       const r = this.box.getBoundingClientRect(), spot = (g) => this.map.unproject([g.x - r.left, g.y - r.top]);
       const old = grip(), want = spot(old);
@@ -174,6 +176,15 @@ export class LiveMap {
     const end = (e) => { fingers.delete(e.pointerId); };
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
+  }
+
+  // ボタンでの拡大・縮小。地図を動かしていなければ、自車を追ったまま縮尺だけを変える
+  #step(by) {
+    if (!this.map || !this.last || this.zoom == null) return;
+    if (!this.pan || this.pan.back) this.pan = { lon: this.last.lon, lat: this.last.lat, bearing: this.bearing, follow: true };
+    const zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], (this.pan.zoom ?? this.zoom) + by));
+    Object.assign(this.pan, { zoom, at: Date.now() });
+    this.backButton.hidden = false;
   }
 
   #back() {
@@ -195,8 +206,8 @@ export class LiveMap {
       this.key = key;
       this.map.jumpTo({ center: [lon, lat], bearing: this.bearing, zoom: this.zoom, pitch: this.pitch, padding: { top, bottom, left: 0, right: 0 } });
     }
-    const p = this.pan && this.#spot(at.lon, at.lat);
-    this.here.style.display = this.pan && !p ? 'none' : '';
+    const p = this.pan && !this.pan.follow && this.#spot(at.lon, at.lat);
+    this.here.style.display = this.pan && !this.pan.follow && !p ? 'none' : '';
     this.here.style.left = p ? `${p.x}px` : '';
     this.here.style.top = p ? `${p.y}px` : `calc(50% + ${(top - bottom) / 2}px)`;
     this.#drawPin(at);
@@ -326,10 +337,12 @@ export class LiveMap {
       if (Math.hypot(pan.dLon, pan.dLat) < 1e-5 && Math.abs(zoomFor(kmh) - this.zoom) < 0.05) this.pan = null;
     }
     const free = this.pan && !this.pan.back; // 動かしている間は、向きと縮尺を保つ
-    const want = free ? this.pan.bearing : this.north ? 0 : at.heading ?? 0;
+    if (free && this.pan.follow) Object.assign(this.pan, { lon: at.lon, lat: at.lat });
+    const want = free && !this.pan.follow ? this.pan.bearing : this.north ? 0 : at.heading ?? 0;
     this.bearing += wrap(want - this.bearing) * (1 - Math.exp(-dt / 0.25));
     this.zoom ??= zoomFor(kmh);
-    if (!free) this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / (this.pan ? 0.25 : 1.5)));
+    if (free) this.zoom += ((this.pan.zoom ?? this.zoom) - this.zoom) * (1 - Math.exp(-dt / 0.12));
+    else this.zoom += (zoomFor(kmh) - this.zoom) * (1 - Math.exp(-dt / (this.pan ? 0.25 : 1.5)));
     const bottom = this.#band();
     const top = this.north ? 0 : (this.box.clientHeight - bottom) * (wide ? 0.46 : 0.36); // 進行方向が上のときは、前を広く見せる
     const pitch = wide && this.tilt && !this.north ? PITCH : 0;

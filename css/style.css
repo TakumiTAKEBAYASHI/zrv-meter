@@ -216,8 +216,12 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster.map-on .wide-hint, #cluster.map-on .map-hint { visibility: hidden; }
 #live-map.wide { border-radius: 0; cursor: default; }
 /* 指で動かした地図を自車へ戻すボタンと、メーターへ戻すつまみ */
-.live-map-back, .live-map-grip { display: none; position: absolute; }
-.wide .live-map-back:not([hidden]) { display: flex; align-items: center; gap: 6px; left: calc(max(8px, env(safe-area-inset-left)) + 62px); bottom: calc(var(--band) + 16px); min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #1668d8; color: #fff; font-size: 16px; font-weight: 700; }
+.live-map-back, .live-map-grip, .live-map-zoom { display: none; position: absolute; }
+.wide .live-map-back:not([hidden]) { display: flex; align-items: center; gap: 6px; left: calc(max(8px, env(safe-area-inset-left)) + 168px); bottom: calc(var(--band) + 16px); min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #1668d8; color: #fff; font-size: 16px; font-weight: 700; }
+.wide .live-map-zoom { display: flex; gap: 6px; left: calc(max(8px, env(safe-area-inset-left)) + 62px); bottom: calc(var(--band) + 16px); }
+.live-map-zoom button { width: 46px; min-height: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: rgba(12, 15, 20, .8); }
+.live-map-zoom button:active { background: #1668d8; }
+.live-map-zoom svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 .live-map-back svg { width: 18px; height: 18px; fill: #fff; }
 .wide .live-map-grip { display: block; left: calc(50% - 22px); bottom: calc(var(--band) + var(--dome) + 12px); width: 44px; height: 5px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(12, 15, 20, .45); opacity: .85; }
 #live-map[data-theme="light"] .live-map-grip { background: #1d2530; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
