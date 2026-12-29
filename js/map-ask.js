@@ -1,0 +1,92 @@
+// 広げた地図の上で、話して目的地を探す。走行中にも使うので、文字は打たせず、候補は大きく3つまでにして、結果は声でも伝える
+import { distanceText, find, toward } from './places.js';
+
+const MAX = 3, KEEP_MS = 20000, ERROR_MS = 6000; // 触らなければ閉じるまでの時間
+
+// 話を聞いて探す。Destination と共用。step: 'mic'（許可待ち）→ 'listen' → 'think' → 'search'
+export async function listenAndFind(voice, here, stop, step) {
+  step('mic');
+  const said = await voice.hear(stop, step);
+  if (!said.heard) throw new Error('聞き取れませんでした。もう一度話してください。');
+  if (!(said.words || said.kind || said.place)) throw new Error(`「${said.heard}」から、探す場所が分かりませんでした。`);
+  step('search', said);
+  return { said, ...await find(said, here()) };
+}
+export const askReason = (e) => (/^HTTP|fetch|timed? ?out/i.test(e.message) ? '検索できませんでした。通信状況を確認して、もう一度試してください。' : e.message);
+
+const STEPS = { mic: 'マイクを準備しています…', listen: 'お話しください', think: '聞き取っています…', search: '探しています…' };
+// 読み上げる文
+export function spoken(places, here) {
+  if (!places.length) return '見つかりませんでした。';
+  const [p] = places, far = here ? distanceText(toward(here, p).m).replace('km', 'キロ').replace('m', 'メートル') : '';
+  return `${places.length > 1 ? `${places.length}件あります。1件目は、` : ''}${p.name}${far && `、${far}先`}です。`;
+}
+
+export class MapAsk {
+  // voice: { ready, hear }、here: () => 現在地、choose: (場所) => {}、setup: () => キーがないとき、say: (文) => 読み上げ
+  constructor(button, card, { voice, here, choose, setup, say }) {
+    Object.assign(this, { button, card, voice, here, choose, setup, say, turn: 0 });
+    this.text = card.querySelector('p');
+    this.list = card.querySelector('ol');
+    button.onclick = (e) => { e.stopPropagation(); this.#start(); };
+    card.onclick = (e) => e.stopPropagation();
+    card.querySelector('.ask-close').onclick = () => this.close();
+    this.again = card.querySelector('.ask-mic');
+    this.again.onclick = () => { if (this.ear) this.ear.abort(); else this.#start(); }; // 録音中は、話し終わりの合図
+  }
+
+  close() {
+    if (this.card.hidden) return;
+    this.turn++;
+    this.ear?.abort();
+    this.ear = null;
+    clearTimeout(this.timer);
+    this.card.hidden = true;
+    this.button.hidden = false;
+  }
+
+  #show(text, state, places = []) {
+    this.text.textContent = text;
+    this.card.dataset.state = state;
+    const here = this.here();
+    this.list.replaceChildren(...places.map((p) => {
+      const item = document.createElement('li'), pick = document.createElement('button'), name = document.createElement('b'), far = document.createElement('span');
+      name.textContent = p.name;
+      far.textContent = here ? distanceText(toward(here, p).m) : '';
+      pick.append(name, far);
+      pick.onclick = () => { this.close(); this.choose({ name: p.name, detail: p.detail, lat: p.lat, lon: p.lon }); };
+      item.append(pick);
+      return item;
+    }));
+  }
+
+  #leave(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.close(), ms); }
+
+  async #start() {
+    if (!this.voice.ready()) { this.setup(); return; }
+    const turn = ++this.turn, ear = this.ear = new AbortController();
+    clearTimeout(this.timer);
+    this.card.hidden = false;
+    this.button.hidden = true;
+    try {
+      const { said, places, around } = await listenAndFind(this.voice, this.here, ear.signal, (step, r) => {
+        if (turn !== this.turn) return;
+        if (step === 'think') this.ear = null;
+        this.#show(r ? `「${r.heard}」` : STEPS[step], step);
+      });
+      if (turn !== this.turn) return;
+      const top = places.slice(0, MAX);
+      this.#show(`「${said.heard}」${around ? `（${around}の周り）` : ''}${top.length ? '' : 'は見つかりませんでした'}`, top.length ? 'found' : 'error', top);
+      this.say(spoken(top, this.here()));
+      this.#leave(top.length ? KEEP_MS : ERROR_MS);
+    } catch (e) {
+      if (turn !== this.turn) return;
+      this.ear = null;
+      this.#show(askReason(e), 'error');
+      this.#leave(ERROR_MS);
+    }
+  }
+
+  // 知らせだけを出す
+  tell(text) { this.turn++; this.card.hidden = false; this.button.hidden = true; this.#show(text, 'error'); this.#leave(ERROR_MS); }
+}

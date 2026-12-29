@@ -268,9 +268,29 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #live-map[data-theme="light"] .live-map-text { color: #1d2530; }
 .live-map-tilt span { display: block; width: 36px; height: 36px; border-radius: 50%; background: rgba(12, 15, 20, .75); font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; }
 body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #0c0f14; box-shadow: 0 0 0 5px #0c0f14; opacity: .85; }
+/* 話して探すボタンと、その結果。開いている間は、施設の一覧を隠す */
+#live-map:has(.live-map-ask:not([hidden])) .live-map-road { visibility: hidden; }
+.live-map-talk, .live-map-ask { display: none; position: absolute; right: max(10px, env(safe-area-inset-right)); }
+.wide .live-map-talk:not([hidden]) { display: block; bottom: calc(var(--band) + 14px); width: 52px; min-height: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: #5f6cec linear-gradient(135deg, #2f7bf0, #8a56e8 60%, #d8607c); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.live-map-talk svg { display: block; width: 27px; height: 27px; margin: auto; fill: #fff; }
+.wide .live-map-ask:not([hidden]) { display: block; z-index: 1; top: 52px; width: min(300px, 42%); max-height: calc(100% - var(--band) - 60px); overflow: hidden; border-radius: 16px; background: rgba(12, 15, 20, .94); color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); cursor: default; }
+.live-map-ask > div { display: flex; align-items: center; gap: 8px; padding: 6px; }
+.live-map-ask p { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; max-height: 3.9em; overflow: hidden; }
+.live-map-ask button { flex: none; width: 46px; min-height: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; }
+.live-map-ask svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.live-map-ask rect { fill: currentColor; }
+.live-map-ask .ask-close { background: none; }
+.live-map-ask[data-state="listen"] .ask-mic { background: #d8281c; animation: mic-on 1.2s ease-in-out infinite; }
+.live-map-ask:is([data-state="mic"], [data-state="think"], [data-state="search"]) .ask-mic { opacity: .45; pointer-events: none; }
+.live-map-ask ol { margin: 0; padding: 0 6px 6px; list-style: none; }
+.live-map-ask ol:empty { display: none; }
+.live-map-ask li button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 50px; margin-top: 5px; padding: 0 14px; border-radius: 12px; text-align: left; }
+.live-map-ask li button:active { background: #1668d8; }
+.live-map-ask b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.live-map-ask li span { flex: none; font-size: 16px; font-variant-numeric: tabular-nums; }
 /* 高速道路のこの先の施設 */
 .live-map-road { display: none; }
-.wide .live-map-road:not([hidden]) { display: flex; flex-direction: column; position: absolute; right: max(10px, env(safe-area-inset-right)); top: 52px; width: 192px; max-height: calc(100% - var(--band) - 88px); border-radius: 12px; background: rgba(12, 15, 20, .84); color: #fff; cursor: pointer; overflow: hidden; }
+.wide .live-map-road:not([hidden]) { display: flex; flex-direction: column; position: absolute; right: max(10px, env(safe-area-inset-right)); top: 52px; width: 192px; max-height: calc(100% - var(--band) - 124px); border-radius: 12px; background: rgba(12, 15, 20, .84); color: #fff; cursor: pointer; overflow: hidden; }
 .live-map-road p { flex: none; display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 8px 2px; font-size: 11px; color: #c4cad2; white-space: nowrap; }
 .live-map-road p b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .live-map-road ol { flex: 1; min-height: 0; margin: 0; padding: 0 0 4px; list-style: none; overflow: hidden; }
@@ -289,7 +309,7 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .live-map-road i small { display: block; font-weight: 400; }
 .wide .live-map-here { width: 60px; height: 60px; margin: -30px; }
 .tilted .live-map-here { transform: scaleY(.8); } /* 傾けた地図の上に寝かせる */
-.wide .live-map-credit { max-width: 34%; right: max(8px, env(safe-area-inset-right)); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
+.wide .live-map-credit { max-width: 28%; right: calc(max(10px, env(safe-area-inset-right)) + 58px); bottom: calc(var(--band) + 3px); font-size: 9px; line-height: 14px; }
 .wide .live-map-north { left: max(8px, env(safe-area-inset-left)); top: 12px; width: 52px; height: 52px; }
 .wide .live-map-north svg { width: 36px; height: 36px; }
 #live-map { position: absolute; overflow: hidden; border-radius: 10px; background: #11151b; opacity: 0; visibility: hidden; cursor: pointer; }
@@ -344,7 +364,7 @@ body:has(#live-map.wide.on) #menu-button svg { border-radius: 4px; background: #
 .dest-mic rect { fill: currentColor; }
 .dest-mic[aria-pressed="true"] { background: #d8281c; color: #fff; animation: mic-on 1.2s ease-in-out infinite; }
 @keyframes mic-on { 50% { box-shadow: 0 0 0 6px rgba(216, 40, 28, .35); } }
-@media (prefers-reduced-motion: reduce) { .dest-mic { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dest-mic, .ask-mic { animation: none !important; } }
 .dest-note { margin-top: 12px; font-size: 12px; color: var(--ink2); }
 .dest-note a { color: inherit; }
 

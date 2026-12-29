@@ -12,6 +12,7 @@ import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
 import { geminiKey, isGeminiKey, testGemini, understand } from './gemini.js';
 import { keyForm } from './key-form.js';
+import { MapAsk } from './map-ask.js';
 import { QUIET, micReason, record as recordMic } from './mic.js';
 import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { Voice } from './voice.js';
@@ -461,21 +462,23 @@ const showTowers = () => { $('towers').textContent = `建物の3D表示: ${liveM
 $('towers').onclick = () => { liveMap.setSolid(!liveMap.solid); showTowers(); };
 showTowers();
 let hereNow = null;
+// 話した言葉を検索の言葉に直す。stop: 録音を終える合図
+const ears = {
+  ready: () => !!geminiKey.get(),
+  hear: async (stop, step) => {
+    let r;
+    voice.stop();
+    voice.hushed = true; // 案内の声を拾わない
+    try { r = await recordMic(10000, () => step('listen'), { stop, untilQuiet: true }); } catch (e) { throw new Error(micReason(e)); } finally { voice.hushed = false; }
+    if (r.peak < QUIET) throw new Error('声が聞こえませんでした。もう一度話してください。');
+    step('think');
+    return understand(r.wav, geminiKey.get());
+  },
+};
 const dest = new Destination($('dest-panel'), {
   here: () => hereNow,
   locked: () => !isDemo && poller?.get(0x0d) > 0, // 走行中は操作させない
-  // 話した言葉を検索の言葉に直す。stop: 録音を終える合図
-  voice: {
-    ready: () => !!geminiKey.get(),
-    hear: async (stop, step) => {
-      let r;
-      voice.stop(); // 案内の声を拾わない
-      try { r = await recordMic(10000, () => step('listen'), { stop, untilQuiet: true }); } catch (e) { throw new Error(micReason(e)); }
-      if (r.peak < QUIET) throw new Error('声が聞こえませんでした。もう一度話してください。');
-      step('think');
-      return understand(r.wav, geminiKey.get());
-    },
-  },
+  voice: ears,
   changed: (place) => { liveMap.dest = place; guide.set(place); },
 });
 const guide = new RouteGuide((points) => liveMap.setRoute(points, ROUTE_CREDIT));
@@ -514,6 +517,11 @@ $('voice-test').onclick = () => {
 document.addEventListener('click', () => voice.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) voice.stop(); });
 showVoice();
+const mapAsk = new MapAsk(document.querySelector('.live-map-talk'), document.querySelector('.live-map-ask'), {
+  voice: ears, here: () => hereNow, choose: (place) => dest.set(place),
+  setup: () => { if (dest.open()) dest.askKey(); else mapAsk.tell('停車してから、もう一度押してください。Gemini のキーの入れ方を案内します。'); },
+  say: (text) => { if (voice.on) voice.speak(text); },
+});
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
 const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
@@ -522,6 +530,7 @@ function drawMap() {
   const show = !!poller && wanted && mapShown();
   $('live-map').classList.toggle('on', show);
   $('cluster').classList.toggle('map-on', show);
+  if (!show || !$('live-map').classList.contains('wide')) mapAsk.close();
   if (!poller || (watchId == null && !demoGps && !gpsProblem)) return;
   const now = Date.now();
   if (now - turnAt >= 200) {

@@ -65,7 +65,7 @@ export class Voice {
       this.said.clear();
       if (text && this.on) this.speak(text, now);
     }
-    if (!this.on || !next) return;
+    if (!this.on || !next || this.hushed) return; // 録音中は話さない。終わってから話す
     const stage = stageFor(next.m, kmh), key = `${next.at} ${stage}`;
     if (!stage || this.said.has(key) || this.said.has(`${next.at} near`)) return;
     if (stage !== 'near' && now < this.busyUntil) return; // 予告は、前の話が終わってから

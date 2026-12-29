@@ -25,6 +25,7 @@ const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
 const ZOOM = [5, 19]; // 指で変えられる縮尺の範囲
 const SIGNAL_M = 3000, REFILL_M = 1000; // 地図に渡す信号の範囲と、入れ直すまでの移動
+const CONTROLS = 'button, .live-map-road, .live-map-ask'; // ここから始めた動きでは、地図を動かさない
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
 
@@ -53,6 +54,8 @@ export class LiveMap {
       <svg class="live-map-here" viewBox="-24 -24 48 48">${HERE}</svg>
       <p class="live-map-text" role="status"></p><p class="live-map-credit">${CREDIT}</p>
       <div class="live-map-road" role="button" tabindex="0" aria-label="この先の施設" aria-expanded="false" hidden><p><b></b><span></span></p><ol></ol></div>
+      <button class="live-map-talk" aria-label="話して探す"><svg viewBox="0 0 24 24"><path d="M10,2.5Q11,11 19.5,12Q11,13 10,21.5Q9,13 0.5,12Q9,11 10,2.5Z"/><path d="M19.2,1.8Q19.6,5 22.8,5.4Q19.6,5.8 19.2,9Q18.8,5.8 15.6,5.4Q18.8,5 19.2,1.8Z"/></svg></button>
+      <div class="live-map-ask" role="dialog" aria-label="話して探す" hidden><div><button class="ask-mic" aria-label="話す"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5,11.5A6.5,6.5 0 0 0 18.5,11.5M12,18V21.5M8.5,21.5H15.5"/></svg></button><p role="status"></p><button class="ask-close" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6,6L18,18M18,6L6,18"/></svg></button></div><ol></ol></div>
       <button class="live-map-north" aria-label="地図の向き"><svg viewBox="-16 -16 32 32"><circle r="15"/><g><path d="M0,-12L6,0H-6Z" class="n"/><path d="M0,12L6,0H-6Z"/></g></svg></button>
       <button class="live-map-tilt" aria-label="地図の見え方"><span></span></button>
       <button class="live-map-theme" aria-label="地図の色"><svg viewBox="-16 -16 32 32"><circle r="15"/><text y="4" text-anchor="middle" class="auto">自動</text><path d="M0,-4.5A4.5,4.5 0 1 1 0,4.5A4.5,4.5 0 1 1 0,-4.5ZM0,-10V-7M0,7V10M-10,0H-7M7,0H10M-7,-7L-5,-5M5,5L7,7M-7,7L-5,5M5,-5L7,-7" class="light"/><path d="M0,-8A8,8 0 0 1 0,8Z" class="dusk"/><path d="M0,8A8,8 0 0 1 0,-8" class="dusk rim"/><path d="M3,-8A8.5,8.5 0 1 0 8,4A7,7 0 0 1 3,-8Z" class="dark"/></svg></button>
@@ -154,7 +157,7 @@ export class LiveMap {
     };
     this.box.addEventListener('pointerdown', (e) => {
       if (e.isPrimary) fingers.clear();
-      if (e.button || !this.onMap(e) || e.target.closest('button, .live-map-road')) return;
+      if (e.button || !this.onMap(e) || e.target.closest(CONTROLS)) return;
       if (fingers.size !== (e.isPrimary ? 0 : 1)) return; // 3本目と、帯に触っているときの2本目は使わない
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (e.isPrimary) start = { x: e.clientX, y: e.clientY };
@@ -242,7 +245,7 @@ export class LiveMap {
     this.box.addEventListener('pointerdown', (e) => {
       stop();
       held = false;
-      if (!this.map || !e.isPrimary || e.target.closest('button, .live-map-road')) return;
+      if (!this.map || !e.isPrimary || e.target.closest(CONTROLS)) return;
       from = [e.clientX, e.clientY];
       timer = setTimeout(() => {
         const r = this.box.getBoundingClientRect(), p = this.map.unproject([from[0] - r.left, from[1] - r.top]);
