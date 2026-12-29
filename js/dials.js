@@ -30,22 +30,25 @@ export function buildDials(S, on, c, evMark) {
     }
   };
   const label = (cx, r, t, text, cls, drop) => { const [x, y] = at(cx, r, t); add(S('text', { x, y: y + drop, class: `mid ${cls}` }, text)); };
-  for (const cx of [LEFT, RIGHT]) add(S('circle', { cx, cy: Y, r: OUT + 10, class: 'dials-face' }));
+  // ふちの線。目盛りのある範囲だけに引く
+  for (const [cx, r] of [[LEFT, OUT], [RIGHT, OUT], [LEFT, IN]]) add(S('path', { d: arc(cx, r + 10, 0, 1), class: 'dials-rim' }));
+  // 針。中心から from〜to の範囲に描く
+  const hand = (cx, from, to, wide) => S('path', { d: `M${cx - wide},${Y - from}L${cx - 1.5},${Y - to}H${cx + 1.5}L${cx + wide},${Y - from}Z`, class: 'dials-needle' });
+  const turn = (needle, cx, t) => needle.setAttribute('transform', `rotate(${angle(t).toFixed(2)} ${cx} ${Y})`);
 
   // ---- 左の外側: エンジン回転数 ----
-  const red = c.redFrom / c.rpmMax, steps = c.rpmMax / 1000;
+  const { max: rpmMax, redFrom } = c.dialsRpm, red = redFrom / rpmMax, steps = rpmMax / 1000;
   const rpmLine = line(arc(LEFT, OUT, 0, 1), 'dials-rpm');
   add(S('path', { d: arc(LEFT, OUT, 0, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, OUT, red, 1), class: 'dials-red' }), rpmLine);
   ticks(LEFT, OUT - 10, steps * 5, 5, 12, red);
   for (let i = 0; i <= steps; i++) label(LEFT, OUT - 39, i / steps, i, `num${i / steps >= red ? ' hot' : ''}`, 9);
-  const rpm = S('text', { x: LEFT, y: Y + 160, class: 'value mid', 'font-size': 28 });
-  add(rpm, S('text', { x: LEFT, y: Y + 181, class: 'tiny mid' }, 'rpm'));
+  const rpmNeedle = hand(LEFT, IN + 14, OUT - 14, 4.5); // 内側の円にかからない長さ
+  add(rpmNeedle, S('text', { x: LEFT, y: Y + 160, class: 'tiny mid' }, '×1000 rpm'));
 
   // ---- 左の内側: システム出力 ----
   const zero = -CHARGE / (100 - CHARGE), scale = (p) => (p - CHARGE) / (100 - CHARGE);
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
-  add(S('circle', { cx: LEFT, cy: Y, r: IN + 9, class: 'dials-inner' }),
-    S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
+  add(S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (const p of [0, 50, 100]) {
     const [x1, y1] = at(LEFT, IN + 7, scale(p)), [x2, y2] = at(LEFT, IN - 11, scale(p));
     add(S('line', { x1, y1, x2, y2, class: 'tick major' }));
@@ -64,8 +67,8 @@ export function buildDials(S, on, c, evMark) {
   add(S('path', { d: arc(RIGHT, OUT, 0, 1), class: 'dials-track' }), speedLine);
   ticks(RIGHT, OUT - 10, count * 4, 4, 14);
   for (let i = 0; i <= count; i++) label(RIGHT, OUT - (i < 5 ? 45 : 51), i / count, i * 20, 'dials-kmh', 10);
-  const needle = S('path', { d: `M${RIGHT - 4.5},${Y}L${RIGHT - 1.5},${Y - OUT + 14}H${RIGHT + 1.5}L${RIGHT + 4.5},${Y}Z`, class: 'dials-needle' });
-  add(needle, S('circle', { cx: RIGHT, cy: Y, r: 21, class: 'dials-hub' }), S('text', { x: RIGHT, y: Y + 98, class: 'unit mid' }, 'km/h'));
+  const speedNeedle = hand(RIGHT, 0, OUT - 14, 4.5);
+  add(speedNeedle, S('circle', { cx: RIGHT, cy: Y, r: 21, class: 'dials-hub' }), S('text', { x: RIGHT, y: Y + 98, class: 'unit mid' }, 'km/h'));
 
   // ---- 中央: EVマーク・シフトレンジ・電池・燃料 ----
   const ev = evMark();
@@ -100,14 +103,13 @@ export function buildDials(S, on, c, evMark) {
   let kmh = 0;
   const ease = (draw) => ({ goal: 0, now: NaN, draw });
   const hands = {
-    rpm: ease((t) => length(rpmLine, t)),
-    speed: ease((t) => { length(speedLine, t); needle.setAttribute('transform', `rotate(${angle(t).toFixed(2)} ${RIGHT} ${Y})`); }),
+    rpm: ease((t) => { length(rpmLine, t); turn(rpmNeedle, LEFT, t); }),
+    speed: ease((t) => { length(speedLine, t); turn(speedNeedle, RIGHT, t); }),
     share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); }),
   };
   on('speed', (_, raw) => { kmh = raw; hands.speed.goal = clamp((raw ?? 0) / c.speedMax); });
-  on('rpm', (d, raw) => {
-    hands.rpm.goal = clamp((raw ?? 0) / c.rpmMax);
-    rpm.textContent = d.text;
+  on('rpm', (_, raw) => {
+    hands.rpm.goal = clamp((raw ?? 0) / rpmMax);
     ev.style.display = raw === 0 ? '' : 'none';
   });
   on('totalPower', (_, raw) => {

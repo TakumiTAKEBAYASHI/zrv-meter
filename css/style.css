@@ -142,17 +142,16 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .glow-in { stop-color: var(--glow-in); transition: stop-color .4s; }
 .glow-mid { stop-color: var(--glow-mid); transition: stop-color .4s; }
 /* 2つの円のデザイン（js/dials.js） */
-.dials-face { fill: #0b0d11; stroke: #39414d; stroke-width: 1.5; }
-.dials-inner { fill: #12151b; stroke: #39414d; stroke-width: 1.5; }
+.dials-rim { fill: none; stroke: #39414d; stroke-width: 1.5; }
 .dials-track, .dials-red, .dials-rpm, .dials-speed, .dials-drive, .dials-charge, .dials-charge-track { fill: none; stroke-width: 12; }
 .dials-track { stroke: #20252e; }
-.dials-red { stroke: #6e1a15; }
+.dials-red { stroke: #a3231b; }
 .dials-rpm, .dials-speed { stroke: #e9edf2; }
 .dials-drive { stroke: #3f9bff; }
 .dials-charge { stroke: #2fd98c; }
 .dials-charge-track { stroke: #12352a; }
 .dials .tick.hot { stroke: #ff6a5e; }
-.dials-needle { fill: #ff4a3d; }
+.dials-needle { fill: #ffe629; }
 .dials-hub { fill: #1b2028; stroke: #59626f; stroke-width: 2; }
 .dials-level { fill: #e9edf2; }
 .dials-level.warn { fill: #ff3b30; }

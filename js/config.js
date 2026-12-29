@@ -21,6 +21,7 @@ export const config = {
     shiftLamps: { from: 3000, to: 5800 },
     hybridMax: 50, // kW
     engineMax: 110, // kW
+    dialsRpm: { max: 6000, redFrom: 5000 }, // 2つの円のデザインの回転数。赤い範囲は見た目用
     speedMax: 180, // 2つの円のデザインの、車速の目盛りの上限（20の倍数）
     systemMax: 135, // kW。システム出力の100%（走行用モーターの最高出力 184PS）
     gMax: 0.6, // Gメーターの外周
