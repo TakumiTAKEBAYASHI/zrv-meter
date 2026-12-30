@@ -17,6 +17,7 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
+const WORD_GAP = 0.03; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
 const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
 const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
 
@@ -34,9 +35,9 @@ const DEFS = (S) => {
   gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
   gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
   gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
-  // 内側の円の文字を載せる線。「50」の位置が POWER の中央
-  for (const [id, from, to] of [['dials-charge-line', CHARGE, 0], ['dials-power-line', 0, 100]]) {
-    defs.append(S('path', { id, d: arc(LEFT, IN - 28, scale(from), scale(to)) }));
+  // 内側の円の文字を載せる線。純正メーターと同じく、弧の両端で向かい合い、文字の上が円の中心を向く
+  for (const [id, from, to] of [['dials-charge-line', 0.5, WORD_GAP], ['dials-power-line', 1 - WORD_GAP, 0.5]]) {
+    defs.append(S('path', { id, d: arc(LEFT, IN - 12, from, to) }));
   }
   return defs;
 };
@@ -105,9 +106,9 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
   for (const p of [0, 50, 100]) spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
   // 弧に沿わせた文字
-  for (const [id, word] of [['dials-charge-line', 'CHARGE'], ['dials-power-line', 'POWER']]) {
-    const n = text(null, null, `mid dials-word ${id}`, null);
-    n.append(S('textPath', { href: `#${id}`, startOffset: '50%' }, word));
+  for (const [id, word, startOffset] of [['dials-charge-line', 'CHARGE', '100%'], ['dials-power-line', 'POWER', '0%']]) {
+    const n = text(null, null, `dials-word ${id}`, null);
+    n.append(S('textPath', { href: `#${id}`, startOffset }, word));
   }
 
   // ---- 右の外側: 車速 ----
