@@ -46,6 +46,21 @@ const DEFS = (S) => {
   gradient('linearGradient', 'dials-metal', { x1: 0, x2: 0, y1: Y - OUT - 12, y2: Y + OUT * 0.75 }, [[0, '#ffffff'], [0.3, '#8d9bad'], [0.62, '#4b5766'], [1, '#4b5766', 0]]);
   gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
   gradient('linearGradient', 'dials-hand', { x1: 0, x2: 0, y1: Y - OUT, y2: Y - HUB }, [[0, '#ffe629'], [0.4, '#ffe629'], [0.7, '#ffe629', 0.45], [1, '#ffe629', 0]]);
+  gradient('linearGradient', 'dials-hand-shade', { x1: 0, x2: 0, y1: Y - OUT, y2: Y - HUB }, [[0, '#000000', 0.6], [0.4, '#000000', 0.6], [1, '#000000', 0]]);
+  // 陰影。光は上から当たっている想定。文字盤はくぼみ、枠と内側の円は盛り上がって見せる
+  const across = (r) => ({ x1: 0, x2: 0, y1: Y - r, y2: Y + r });
+  gradient('linearGradient', 'dials-bezel', across(OUT + 13), [[0, '#77849a'], [0.22, '#2b3440'], [0.6, '#10141a'], [0.88, '#1d242e'], [1, '#48546a']]);
+  gradient('linearGradient', 'dials-face', across(OUT + 6), [[0, '#040507'], [0.45, '#0b0f15'], [1, '#222b38']]);
+  gradient('linearGradient', 'dials-boss', across(IN + 11), [[0, '#2a3442'], [0.35, '#131922'], [1, '#050608']]);
+  gradient('linearGradient', 'dials-boss-edge', across(IN + 12), [[0, '#b9c7da', 0.9], [0.4, '#4b5766', 0.6], [1, '#10141a', 0.9]]);
+  for (const [id, cx] of [['l', LEFT], ['r', RIGHT]]) {
+    gradient('radialGradient', `dials-drop-${id}`, { cx, cy: Y + 11, r: IN + 48 }, [[0.7, '#000000', 0.85], [0.82, '#000000', 0.45], [1, '#000000', 0]]);
+    // ゲージの帯の丸み。帯の真ん中より少し外を明るく、両端を暗く
+    for (const [name, r] of [['out', OUT], ['in', IN]]) {
+      const s = (d) => (r + d) / (r + 6);
+      gradient('radialGradient', `dials-tube-${name}-${id}`, { cx, cy: Y, r: r + 6 }, [[s(-6), '#000000', 0.6], [s(-2.5), '#000000', 0.12], [s(1.5), '#ffffff', 0.26], [s(3.5), '#000000', 0.05], [1, '#000000', 0.5]]);
+    }
+  }
   gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
   gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
   // 内側の円の文字を載せる線。純正メーターと同じく、弧の両端で向かい合い、文字の上が円の中心を向く
@@ -65,8 +80,15 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const spoke = (cx, r1, r2, t, cls) => { const [x1, y1] = at(cx, r1, t), [x2, y2] = at(cx, r2, t); add(S('line', { x1, y1, x2, y2, class: cls })); };
   const text = (x, y, cls, value, attrs) => { const n = S('text', { x, y, class: cls, ...attrs }, value); add(n); return n; };
 
+  const side = (cx) => (cx === LEFT ? 'l' : 'r');
+  const tube = (cx, r, name) => add(S('path', { d: arc(cx, r, 0, 1), class: 'dials-tube', stroke: `url(#dials-tube-${name}-${side(cx)})` }));
+  const solids = []; // 陰影の面。地図を背景にしたときは薄くして、地図を透かす
+  const solid = (r, cx, y, attrs) => { const n = S('circle', { cx, cy: y, r, ...attrs }); solids.push(n); add(n); };
+
   // 外側の円（回転数と車速で共用）。{ draw(割合) } を返す
   const gauge = (cx, bed, { marks, minor, names, red = 2, far, small }) => {
+    solid(OUT + 6, cx, Y, { fill: 'url(#dials-face)' });
+    add(S('circle', { cx, cy: Y, r: OUT + 9.5, class: 'dials-bezel' }));
     add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed', stroke: `url(#${bed})` }));
     if (red < 1) add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed dials-bed-hot', stroke: 'url(#dials-bed-hot)' }));
     add(S('path', { d: arc(cx, OUT + 11, 0, 1), class: 'dials-rim' }), S('path', { d: arc(cx, OUT, 0, 1), class: 'dials-track' }));
@@ -78,6 +100,11 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       return { len, path };
     });
     add(base, ...tails.map((g) => g.path));
+    tube(cx, OUT, 'out');
+    // 内側の円の台。影を落として、文字盤から浮かせる
+    solid(IN + 48, cx, Y + 11, { fill: `url(#dials-drop-${side(cx)})` });
+    solid(IN + 11, cx, Y, { fill: 'url(#dials-boss)' });
+    add(S('circle', { cx, cy: Y, r: IN + 11, class: 'dials-boss-edge' }));
     const count = marks * minor;
     for (let i = 0; i <= count; i++) {
       const t = i / count, big = i % minor === 0;
@@ -88,14 +115,17 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       return { t, n: text(x, y + 9, `mid dials-num${t >= red ? ' hot' : ''}${small ? ' small-num' : ''}`, name), lit: null };
     });
     // 針。同じ細さのまま、内側の円に近づくと消えていく。光は、太さの違う薄い形を重ねる
-    const needle = S('g');
+    const needle = S('g'), shadow = S('g'); // shadow: 針が文字盤に落とす影。いつも下へずれる
     const blade = (wide, cls) => S('path', { d: `M${cx - wide},${Y - HUB}V${Y - OUT + 3}H${cx + wide}V${Y - HUB}Z`, class: cls });
     needle.append(...[6.5, 5.5, 4.5, 3.6, 2.7].map((w) => blade(w, 'dials-halo')), blade(1.7, 'dials-needle'));
-    add(needle);
+    shadow.append(blade(4, 'dials-hand-shade'), blade(2.4, 'dials-hand-shade'));
+    add(shadow, needle);
     return (t) => {
       length(base, t);
       for (const { len, path } of tails) { path.style.strokeDashoffset = len - t; path.style.opacity = t > 0.003 ? '' : 0; }
-      needle.setAttribute('transform', `rotate(${angle(t).toFixed(2)} ${cx} ${Y})`);
+      const turn = `rotate(${angle(t).toFixed(2)} ${cx} ${Y})`;
+      needle.setAttribute('transform', turn);
+      shadow.setAttribute('transform', `translate(2 7) ${turn}`);
       for (const l of labels) { // 針が通り過ぎた数字を明るくする
         const lit = t >= l.t - 0.012;
         if (lit !== l.lit) l.n.classList.toggle('lit', l.lit = lit);
@@ -122,6 +152,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
+  tube(LEFT, IN, 'in');
   for (const [p, r] of [[0, IN - 21], [50, IN - 22], [100, IN - 31]]) { // 100 は、隣の POWER の文字を避けて内側へ
     spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
     const [x, y] = at(LEFT, r, scale(p));
@@ -134,11 +165,12 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   }
 
   // 白い針。円の中心から弧まで。根元に飾りは付けない
-  const pointer = S('g');
+  const pointerShade = S('g'), pointer = S('g');
+  for (const w of [3, 1.8]) pointerShade.append(S('rect', { x: LEFT - w, y: Y - IN - 5, width: w * 2, height: IN + 5, class: 'dials-pointer-shade' }));
   for (const [w, cls] of [[3.4, 'dials-pointer-halo'], [2.3, 'dials-pointer-halo'], [1.2, 'dials-pointer']]) {
     pointer.append(S('rect', { x: LEFT - w, y: Y - IN - 7, width: w * 2, height: IN + 7, class: cls }));
   }
-  add(pointer);
+  add(pointerShade, pointer);
 
   // ---- 右の外側: 車速 ----
   into = rightSide;
@@ -167,11 +199,13 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     });
   }
 
+  tube(RIGHT, IN, 'in');
+
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
   const ev = evMark();
   ev.setAttribute('transform', `translate(${LEFT - 30} ${Y + 53}) scale(.06)`);
   leftSide.append(ev);
-  const range = text(RIGHT, Y + 131, 'mid dials-range', null, { role: 'img' });
+  const range = text(RIGHT, Y + 133, 'mid dials-range', null, { role: 'img' });
   on('shiftRange', (_, raw) => {
     range.textContent = RANGE_NAMES[raw] ?? '';
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
@@ -227,7 +261,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const hands = {
     rpm: ease((t) => { drawRpm(t); left.classList.toggle('hot', t >= red); }),
     speed: ease(drawSpeed),
-    share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); pointer.setAttribute('transform', `rotate(${angle(scale(p)).toFixed(2)} ${LEFT} ${Y})`); }),
+    share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); const turn = `rotate(${angle(scale(p)).toFixed(2)} ${LEFT} ${Y})`; pointer.setAttribute('transform', turn); pointerShade.setAttribute('transform', `translate(1.5 5) ${turn}`); }),
   };
   on('speed', (_, raw) => {
     const now = performance.now();
@@ -269,6 +303,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, low, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
     });
     for (const n of [...plates, shade, creditShade, odoShade]) n.style.opacity = m;
+    for (const n of solids) n.style.opacity = mix(1, 0.4, m);
     odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13) * SMALL - 443) * m).toFixed(1)})`); // 下の端を円とそろえる
     floor.style.opacity = 1 - m;
     node.classList.toggle('over-map', m > 0.5);

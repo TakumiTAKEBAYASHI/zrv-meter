@@ -151,6 +151,11 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .dials-rim { stroke: url(#dials-metal); stroke-width: 3; }
 .dials-rim.thin { stroke-width: 1.5; opacity: .7; }
 .dials-track, .dials-red, .dials-base, .dials-tail, .dials-drive, .dials-charge, .dials-charge-track, .dials-level { stroke-width: 12; }
+.dials-tube { stroke-width: 12; }
+#cluster-svg .dials-bezel { fill: none; stroke: url(#dials-bezel); stroke-width: 7; }
+#cluster-svg .dials-boss-edge { fill: none; stroke: url(#dials-boss-edge); stroke-width: 1.5; }
+#cluster-svg .dials-hand-shade { fill: url(#dials-hand-shade); fill-opacity: .5; }
+#cluster-svg .dials-pointer-shade { fill: #000; fill-opacity: .3; }
 .dials-track { stroke: #1a212c; }
 .dials-red { stroke: #b3261c; }
 .dials-base { stroke: var(--base); stroke-opacity: .55; }
@@ -169,7 +174,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-credit text { fill: var(--ink2); font-size: 11px; }
 #cluster-svg .dials-credit { animation: credit-away .6s 6s forwards; }
 #cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
-#cluster-svg .dials-range { font-size: 40px; font-weight: 700; }
+#cluster-svg .dials-range { font-size: 36px; font-weight: 700; }
 #cluster-svg .dials-odo { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #cluster-svg .dials-odo-word { fill: var(--ink2); font-size: 13px; }
 #cluster-svg .over-map .dials-odo-word { fill: #d5dbe3; }
