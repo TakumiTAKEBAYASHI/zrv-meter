@@ -7,7 +7,8 @@ import { RoadPanel } from './highway-panel.js';
 import { onBand } from './slide.js';
 import { fit, leans, scene } from './fit.js';
 import { mapIcons } from './map-icons.js';
-import { isNear, turnDistance, turnPath } from './turns.js';
+import { LANE_DEG, lanesSoon } from './lanes.js';
+import { isNear, lanePath, turnDistance, turnPath } from './turns.js';
 
 const HOST = 'https://tiles.openfreemap.org';
 const FRAME_MS = 66; // 描き直しの間隔。メーターとBluetoothの処理を優先する
@@ -26,6 +27,7 @@ const SUN_MS = 60000; // 自動のとき、色を見直す間隔
 const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ戻すまでの時間
 const ZOOM = [5, 19]; // 指で変えられる縮尺の範囲
 const SIGNAL_M = 3000, REFILL_M = 1000; // 地図に渡す信号の範囲と、入れ直すまでの移動
+const NAMED = new Set(['round', 'back', 'goal']); // 矢印だけでは伝わらないので、言葉も添える曲がり方
 const CONTROLS = 'button, .live-map-road, .live-map-ask'; // ここから始めた動きでは、地図を動かさない
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
@@ -48,7 +50,7 @@ export class LiveMap {
     box.innerHTML = `<div class="live-map-canvas"></div><div class="live-map-haze"></div>
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
       <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
-      <div class="live-map-turn" role="status"><svg viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
+      <div class="live-map-turn" role="status"><div class="live-map-lanes" role="img"></div><svg class="live-map-arrow" viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
       <i class="live-map-grip"></i>
       <div class="live-map-zoom"><button aria-label="地図を縮小" data-step="-1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7"/></svg></button><button aria-label="地図を拡大" data-step="1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7M0,-7V7"/></svg></button></div>
       <button class="live-map-back" hidden><svg viewBox="-12 -12 24 24"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg>現在地</button>
@@ -233,7 +235,7 @@ export class LiveMap {
   #whole(at, bottom) {
     const { clientWidth: w, clientHeight: h } = this.box, card = this.box.querySelector('.live-map-ask'), r = card.getBoundingClientRect();
     const right = r.width ? w - (r.left - this.box.getBoundingClientRect().left) + 26 : 30;
-    const pad = { left: 82, right, top: this.turn.style.display === 'none' ? 62 : 96, bottom: bottom + 44 };
+    const pad = { left: 82, right, top: this.turn.style.display === 'none' ? 62 : Math.max(96, this.turn.offsetHeight + 22), bottom: bottom + 44 };
     return { pad, ...fit(scene(at, this.picks), w - pad.left - pad.right, h - pad.top - pad.bottom, [ZOOM[0], 16]) };
   }
 
@@ -338,16 +340,29 @@ export class LiveMap {
   // 次に曲がる向き・距離・道の名前
   #drawTurn(next, kmh) {
     const near = !!next && isNear(next.m, kmh);
-    const shown = next ? [next.shape, turnDistance(next.m), next.text, next.name, next.cross, next.then, near].join('|') : 'none';
+    const shown = next ? [next.shape, turnDistance(next.m), next.text, next.name, next.cross, next.then, near, !!next.lanes && lanesSoon(next.m, kmh)].join('|') : 'none';
     if (shown === this.turnShown) return;
     this.turnShown = shown;
     this.turn.style.display = next ? '' : 'none';
     if (!next) return;
     this.turn.classList.toggle('near', near);
-    this.turn.querySelector('path').setAttribute('d', turnPath(next.shape));
+    this.turn.querySelector('.live-map-arrow path').setAttribute('d', turnPath(next.shape));
+    this.#drawLanes(next.lanes && lanesSoon(next.m, kmh) ? next.lanes : null);
     this.turn.querySelector('b').textContent = turnDistance(next.m);
-    this.turn.querySelector('span').textContent = next.cross ? `${next.cross}を${next.text}` : next.name ? `${next.text} ${next.name}` : next.text;
+    this.turn.querySelector('span').textContent = next.cross || (NAMED.has(next.shape) ? next.name && `${next.text} ${next.name}` : next.name) || next.text; // 向きは矢印で分かるので、名前を大きく出す
     this.turn.querySelector('i').textContent = [next.cross && next.name && `${next.name}へ`, next.then && `その先 ${next.then}`].filter(Boolean).join('・');
+  }
+
+  // 車線ごとの矢印。使う車線だけ白く、ほかは薄く
+  #drawLanes(lanes) {
+    const box = this.turn.querySelector('.live-map-lanes');
+    this.turn.classList.toggle('laned', !!lanes);
+    box.innerHTML = (lanes ?? []).map(({ all, on }) => {
+      const each = [...all].sort((a, b) => (a === on) - (b === on)); // 使う矢印を上に重ねる
+      const x = all.length === 1 ? -Math.sin((LANE_DEG[all] * Math.PI) / 180) * 4 : 0; // 1つだけの曲がる矢印は、真ん中に寄せる
+      return `<svg viewBox="-12 -13 24 26"><g transform="translate(${x.toFixed(1)} 0)">${each.map((l) => `<path d="${lanePath(LANE_DEG[l])}"${l === on ? ' class="on"' : ''}/>`).join('')}</g></svg>`;
+    }).join('');
+    if (lanes) box.setAttribute('aria-label', `走る車線: 左から${lanes.flatMap((l, i) => (l.on ? [i + 1] : [])).join('・')}番目（全${lanes.length}車線）`);
   }
 
   say(text) { if (this.text.textContent !== text) this.text.textContent = text; }

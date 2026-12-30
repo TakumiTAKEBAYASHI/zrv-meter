@@ -36,6 +36,7 @@ BLE接続のELM327系OBD2ユニット（MAXWIN M-OBD-V01A）から車両情報�
 - 高速道路を走ると、広げた地図の右側に、この先のIC・JCT・SA・PAと、距離・時間を出す（`js/highway.js`、`js/highway-panel.js`。タップで一覧）。ルートがあれば降りるICまで、なければ今の道をまっすぐ進んだ先を出す。時速60km以上で高速道路の線の上を走り続けたときに高速とみなし、離れて15秒で消す。時間は、ならした今の速さからの目安。施設のデータ `data/highway.json` は © OpenStreetMap contributors（[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)）で、`tools/build-highway.mjs` で作り直せる（2026-12-28 時点）。位置は外へ送らない。
 - 診断画面の「マイクを確かめる」は、4秒録音してその場で再生する（`js/mic.js`。音声検索を作れるかの確認用）。録音は外へ送らず、閉じると消える。
 - 広げた地図には、ガソリンスタンド・コンビニの印を出す（地図のデータに入っているもの。営業中かは分からない）。
+- ルートの案内では、曲がる場所の手前で、車線ごとの矢印と走る車線を出す（`js/lanes.js`）。データ `data/lanes.json` は © OpenStreetMap contributors（ODbL 1.0）で、`tools/build-lanes.mjs` で作り直せる（2026-12-31 時点）。車線の情報が登録されていない交差点では出ない。位置は外へ送らない。
 - 広げた地図には、拡大しているとき、信号の場所と交差点の名前を出す（`js/signals.js`。赤・青の状態は分からない）。データ `data/signals.json` は © OpenStreetMap contributors（ODbL 1.0）で、`tools/build-signals.mjs` で作り直せる（2026-12-30 時点）。全国分を最初に1度だけ読み、位置は外へ送らない。
 - 曲がり角の案内（`js/turns.js`）は、ルートの返事に入っている案内から次の1つを出す。曲がる場所の45m以内に名前のある信号があれば、「桜田門を左折」のように交差点の名前を付ける。車線の案内はない。音声（`js/voice.js`）は端末の読み上げで、地図の表示中だけ話す。道から外れている間は出さない。
 - 貼り付けできない端末では、PCで `qr/` のページを開いてキーをQRコードにし、アプリの「QRコードを読み取る」で写真に撮って入れる（`js/qr.js`）。どちらも端末の中だけで処理する。同梱の jsQR 1.4.0（Apache-2.0）と qrcode-generator 1.4.4（MIT）を使う（`vendor/qr`）。

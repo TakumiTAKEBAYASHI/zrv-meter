@@ -39,5 +39,15 @@ export function turnPath(shape) {
   const length = sharp ? 19 : Math.abs(shape) > 80 ? 14 : 13;
   const p = (r, turn = 0, base = from) => [base[0] + r * Math.sin(a + turn * D), base[1] - r * Math.cos(a + turn * D)];
   const tip = p(length), f = (q) => q.map((n) => n.toFixed(1)).join(',');
-  return `M${from[0]},11V${from[1]}L${f(tip)}M${f(p(6.5, 140, tip))}L${f(tip)}L${f(p(6.5, -140, tip))}`;
+  const bend = 4.5; // 曲がるところの丸み
+  return `M${from[0]},11V${from[1] + bend}Q${from[0]},${from[1]} ${f(p(bend))}L${f(tip)}M${f(p(6.5, 140, tip))}L${f(tip)}L${f(p(6.5, -140, tip))}`;
+}
+
+// 車線の矢印の線（横 -9〜9、縦 -12〜12 の枠）。deg: 向き
+export function lanePath(deg) {
+  if (Math.abs(deg) === 180) return 'M-4,11V-3A4,4 0 0 1 4,-3V5M0.5,1.5L4,5.5L7.5,1.5';
+  const a = deg * D, wide = Math.abs(deg), y = wide > 100 ? -6 : wide > 60 ? -3 : 1, length = wide > 60 ? 8.5 : 12, bend = 4;
+  const p = (r, turn = 0, base = [0, y]) => [base[0] + r * Math.sin(a + turn * D), base[1] - r * Math.cos(a + turn * D)];
+  const tip = p(length), f = (q) => q.map((n) => n.toFixed(1)).join(',');
+  return `M0,11V${y + bend}Q0,${y} ${f(p(bend))}L${f(tip)}M${f(p(5, 138, tip))}L${f(tip)}L${f(p(5, -138, tip))}`;
 }

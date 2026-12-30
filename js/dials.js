@@ -307,7 +307,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     });
     for (const n of plates) n.style.opacity = m;
     for (const n of solids) n.style.opacity = mix(1, 0.4, m);
-    odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13) * SMALL - 437) * m).toFixed(1)})`); // 下の端を円とそろえる
+    odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13 + CAST + CAST_DOWN) * SMALL - 437) * m).toFixed(1)})`); // 権利の表記のすぐ上
     floor.style.opacity = 1 - m;
     node.classList.toggle('over-map', m > 0.5);
   };
