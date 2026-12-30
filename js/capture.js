@@ -14,12 +14,20 @@ async function drawSvg(ctx, svg, box) {
       .replace(/url\("?[^")]*#([^")]+)"?\)/g, 'url(#$1)'));
   });
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  copy.setAttribute('width', box.width * SCALE);
-  copy.setAttribute('height', box.height * SCALE);
+  copy.setAttribute('width', box.width);
+  copy.setAttribute('height', box.height);
+  // 枠の外にはみ出して描くもの（円のデザイン）は、余白の分まで残す
+  const more = getComputedStyle(svg).overflow === 'visible' ? PAD : 0, w = box.width + more * 2, h = box.height + more * 2;
+  const outer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ width: w * SCALE, height: h * SCALE, viewBox: `0 0 ${w} ${h}` })) outer.setAttribute(k, v);
+  copy.setAttribute('x', more);
+  copy.setAttribute('y', more);
+  if (more) copy.setAttribute('style', 'overflow:visible');
+  outer.append(copy);
   const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(outer))}`;
   await image.decode();
-  ctx.drawImage(image, box.x, box.y, box.width, box.height);
+  ctx.drawImage(image, box.x - more, box.y - more, w, h);
 }
 
 function drawText(ctx, node, css, dx, dy) {

@@ -6,8 +6,8 @@ const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 1
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
-// 地図を背景にしたときの円。大きさの倍率と、中心の移り先
-const SMALL = 0.8, SIDES = [[LEFT, 180], [RIGHT, 820]], LOW = 285;
+// 地図を背景にしたときの円。大きさの倍率と、中心の移り先。端は画面の余白に少しはみ出す
+const SMALL = 0.8, SIDES = [[LEFT, 150], [RIGHT, 850]], LOW = 285;
 const mix = (a, b, m) => a + (b - a) * m;
 // 点 (x, y) が、どちらかの円の上か。m: 地図を背景にした度合い（0〜1）
 export const onDial = (x, y, m) => SIDES.some(([from, to]) => Math.hypot(x - mix(from, to, m), y - mix(Y, LOW, m)) < (OUT + 20) * mix(1, SMALL, m));
