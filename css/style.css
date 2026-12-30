@@ -164,6 +164,8 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .dials .tick.hot { stroke: #ff6a5e; }
 #cluster-svg .dials-needle { fill: url(#dials-hand); }
 #cluster-svg .dials-halo { fill: url(#dials-hand); fill-opacity: .08; }
+#cluster-svg .dials-pointer { fill: #fff; }
+#cluster-svg .dials-pointer-halo { fill: #cfe6ff; fill-opacity: .12; }
 #cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
 #cluster-svg .dials-range { font-size: 40px; font-weight: 700; }
 .dials-level.soc { stroke: #27b4ff; }

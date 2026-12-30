@@ -119,6 +119,13 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     n.append(S('textPath', { href: `#${id}`, startOffset }, word));
   }
 
+  // 白い針。円の中心から弧まで。根元に飾りは付けない
+  const pointer = S('g');
+  for (const [w, cls] of [[3.4, 'dials-pointer-halo'], [2.3, 'dials-pointer-halo'], [1.2, 'dials-pointer']]) {
+    pointer.append(S('rect', { x: LEFT - w, y: Y - IN - 7, width: w * 2, height: IN + 7, class: cls }));
+  }
+  add(pointer);
+
   // ---- 右の外側: 車速 ----
   const marks = c.speedMax / 20;
   const drawSpeed = gauge(RIGHT, 'dials-bed-r', { marks, minor: 4, names: Array.from({ length: marks + 1 }, (_, i) => i * 20), far: 54, small: true });
@@ -169,7 +176,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   const hands = {
     rpm: ease((t) => { drawRpm(t); left.classList.toggle('hot', t >= red); }),
     speed: ease(drawSpeed),
-    share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); }),
+    share: ease((p) => { length(drive, p / 100); length(charge, p / CHARGE); pointer.setAttribute('transform', `rotate(${angle(scale(p)).toFixed(2)} ${LEFT} ${Y})`); }),
   };
   on('speed', (_, raw) => {
     const now = performance.now();

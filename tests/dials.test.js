@@ -46,5 +46,12 @@ test('停車中に接続したときだけ、針が一度振り切れて戻る�
     assert.deepEqual(run(0, 2000), [-135, -135]); // 短い途切れ
     run(null, 4000);
     assert.ok(run(60, 3000)[0] <= -45); // 走行中
+    // システム出力の白い針。-40%が左端、100%が右端
+    const pointer = (kW) => {
+      wired.totalPower({}, kW);
+      run(60, 3000);
+      return Math.round(parseFloat(made.filter((n) => n.attrs.transform?.includes(' 226 ')).at(-1).attrs.transform.slice(7)));
+    };
+    assert.deepEqual([-54, 0, 67.5, 135].map(pointer), [-135, -58, 39, 135]);
   } finally { performance.now = real; }
 });
