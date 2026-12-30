@@ -172,6 +172,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-num.lit { fill: #fff; }
 #cluster-svg .dials-num.hot { fill: #d4564b; }
 #cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
+#cluster-svg .dials-mark { fill: #e9edf2; font-size: 12px; font-weight: 600; }
 #cluster-svg .dials-word { fill: #a9d8ff; font-size: 11px; font-weight: 600; letter-spacing: .8px; }
 #cluster-svg .dials-word.dials-charge-line { fill: #2fe08f; text-anchor: end; }
 .dials .icon { transition: opacity .2s; }

@@ -17,7 +17,7 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
-const WORD_GAP = 0.03; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
+const WORD_GAP = 0.045; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
 const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
 const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
 
@@ -104,7 +104,11 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
-  for (const p of [0, 50, 100]) spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
+  for (const [p, r] of [[0, IN - 21], [50, IN - 22], [100, IN - 31]]) { // 100 は、隣の POWER の文字を避けて内側へ
+    spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
+    const [x, y] = at(LEFT, r, scale(p));
+    text(x, y + 4, 'mid dials-mark', p);
+  }
   // 弧に沿わせた文字
   for (const [id, word, startOffset] of [['dials-charge-line', 'CHARGE', '100%'], ['dials-power-line', 'POWER', '0%']]) {
     const n = text(null, null, `dials-word ${id}`, null);
@@ -123,7 +127,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     const level = line(d, `dials-level ${id}`);
     add(S('path', { d, class: 'dials-track' }), level);
     for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
-    const mark = levelIcon(id, RIGHT + side * 36, Y, 1.05);
+    const mark = levelIcon(id, RIGHT + side * 32, Y, 0.75);
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
