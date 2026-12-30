@@ -1,5 +1,6 @@
 // 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 外側が車速、内側が電池と燃料
 import { RANGE_NAMES } from './pids.js';
+import { WEATHER_ICONS, WEATHER_NAMES } from './weather.js';
 
 const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 135; // HUB: 針が消えきるところ。真上から左右に135度ずつ
 const CHARGE = -40; // 内側の円の、充電側の端（%）
@@ -46,8 +47,8 @@ const DEFS = (S) => {
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数。{ node, move(dt, jump), fit(top) } を返す
-export function buildDials(S, on, c, evMark, levelIcon) {
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y) } を返す
+export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
   const add = (...nodes) => into.append(...nodes);
@@ -163,7 +164,29 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   });
 
   // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
-  const clock = text(500, 35, 'mid dials-clock', '');
+  const top = S('g'), sky = S('g', { role: 'img' }), picture = S('g', { transform: 'translate(497 15) scale(1.02)' });
+  const clock = S('text', { x: 500, y: 35, class: 'mid dials-clock' }), temp = S('text', { x: 527, y: 35, class: 'dials-clock' });
+  const credit = S('text', { x: 500, y: 54, class: 'mid dials-credit' });
+  sky.append(picture, temp, credit);
+  sky.style.display = 'none';
+  top.append(clock, sky);
+  add(top);
+  let shown = null;
+  // 時刻の右に、天気の絵と気温。あるときは、時刻を左に寄せて全体を真ん中に見せる
+  const showSky = (w) => {
+    if (w === shown) return;
+    shown = w;
+    sky.style.display = w ? '' : 'none';
+    clock.setAttribute('x', w ? 485 : 500);
+    clock.classList.toggle('mid', !w);
+    clock.classList.toggle('end', !!w);
+    if (!w) return;
+    picture.replaceChildren(...(WEATHER_ICONS[w.kind] ?? []).map(([tag, attrs]) => S(tag, attrs)));
+    temp.setAttribute('x', w.kind ? 527 : 500);
+    temp.textContent = `${Math.round(w.temp) || 0}°C`; // -0 を 0 にする
+    credit.textContent = w.credit;
+    sky.setAttribute('aria-label', `${WEATHER_NAMES[w.kind] ?? ''} ${temp.textContent}`);
+  };
   let minute = null;
   const tellTime = () => {
     const m = Math.floor(Date.now() / 60000);
@@ -199,6 +222,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   const move = (dt, jump) => {
     if (node.style.display === 'none') return; // 見えていない間は描かない
     tellTime();
+    if (weather) showSky(weather());
     sweep = jump ? 0 : Math.max(0, sweep - dt);
     for (const h of Object.values(hands)) {
       const goal = sweep && h !== hands.share ? 1 : h.goal;
@@ -208,7 +232,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
       h.draw(h.now);
     }
   };
-  // 画面の上端に時刻を合わせる。top: 上端のy（縦に余りがあると負になる）
-  const fit = (top) => clock.setAttribute('y', (top + 35).toFixed(1));
+  // 画面の上端に時刻を合わせる。y: 上端の位置（縦に余りがあると負になる）
+  const fit = (y) => top.setAttribute('transform', `translate(0 ${y.toFixed(1)})`);
   return { node, move, fit };
 }

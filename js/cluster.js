@@ -62,7 +62,7 @@ const levelIcon = (id, x, y, size = 0.75) => {
 //      calibrate: (say) => 0G合わせ。結果の文を返す }
 // lampState: () => 点灯中のランプ（car.js の set() に渡す形）
 // tireState: () => { fl, fr, rl, rr }（各 { kPa, temp } か null）。受信していなければ null。省くと空気圧の画面を出さない
-// map: { box: SVGの下に敷く地図の要素, change: (表示中か, 操作で選んだか) => {} }。省くと地図の画面を出さない
+// map: { box: SVGの下に敷く地図の要素, change: (表示中か, 操作で選んだか) => {}, weather: () => 気温と天気 }。省くと地図の画面を出さない
 export function buildCluster(svg, g, lampState, tireState, map) {
   const c = config.landscape;
   const updates = [];
@@ -482,7 +482,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   if (pages.length > 1) center.addEventListener('click', turnPage);
   add(center);
   if (map) {
-    dials = buildDials(S, on, c, evMark, levelIcon);
+    dials = buildDials(S, on, c, evMark, levelIcon, map.weather);
     svg.append(dials.node);
     const DESIGN = 'zrv-design';
     try { design = localStorage.getItem(DESIGN) === 'dials' ? 1 : 0; } catch { /* 毎回、標準から始まる */ }

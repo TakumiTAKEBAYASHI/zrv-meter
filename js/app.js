@@ -7,6 +7,7 @@ import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { buildCluster } from './cluster.js';
+import { Weather } from './weather.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
 import { RANGES, ShiftProbe } from './shift-probe.js';
@@ -697,6 +698,7 @@ new MutationObserver(() => {
 
 build();
 const sensor = new GSensor();
+const weather = new Weather(), DEMO_SKY = { temp: 8, kind: 'sunCloud', credit: 'デモ用の天気' };
 const readG = () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value);
 updates.push(...buildCluster($('cluster-svg'), {
   read: readG,
@@ -718,6 +720,8 @@ updates.push(...buildCluster($('cluster-svg'), {
 () => (isDemo && poller ? demoTires(Date.now() - transport.start) : null), {
   box: $('live-map'),
   skip: (e) => liveMap.onMap(e),
+  // 円のデザインを表示している間だけ呼ばれる。接続中に限って尋ね、デモでは見本を出す（何も送らない）
+  weather: () => (isDemo && poller ? DEMO_SKY : weather.look(Date.now(), !!poller && wanted && !document.hidden && $('cluster').getClientRects().length > 0)),
   change: (on, tapped) => {
     mapPage = on;
     if (on && tapped && !isDemo) sensor.start(); // トンネルなどでの位置の推定に使う。許可はタップの中でしか求められない
