@@ -127,13 +127,12 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     const level = line(d, `dials-level ${id}`);
     add(S('path', { d, class: 'dials-track' }), level);
     for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
-    // 両端の目盛り。上の端は左右の文字が近いので、少し外へ離す
-    for (const [name, t, place] of [[empty, from, from], [full, to, 0.5 + side * 0.043]]) {
-      spoke(RIGHT, IN + 8, IN - 12, t, 'tick major');
-      const [x, y] = at(RIGHT, IN - 21, place);
+    // 両端の文字。上の端は左右の文字が近いので、少し外へ離す
+    for (const [name, t] of [[empty, from], [full, 0.5 + side * 0.043]]) {
+      const [x, y] = at(RIGHT, IN - 19, t);
       text(x, y + 4, 'mid dials-mark', name);
     }
-    const mark = levelIcon(id, RIGHT + side * (IN - 22), Y, 0.45); // 弧のすぐ内側
+    const mark = levelIcon(id, ...at(RIGHT, IN - 22, (from + to) / 2), 0.45); // 弧の真ん中の、すぐ内側
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
