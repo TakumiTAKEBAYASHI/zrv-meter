@@ -177,6 +177,14 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
   });
 
+  // ---- 総走行距離（下の真ん中） ----
+  const odo = S('g'), odoShade = S('rect', { x: 412, y: 415, width: 176, height: 28, rx: 14, class: 'dials-plate' });
+  const odoText = S('text', { x: 500, y: 436, class: 'mid dials-odo' }), odoKm = S('tspan', { dx: 7 }, '--');
+  odoText.append(S('tspan', { class: 'dials-odo-word' }, 'ODO'), odoKm, S('tspan', { dx: 5, class: 'dials-odo-word' }, 'km'));
+  odo.append(odoShade, odoText);
+  node.append(odo);
+  on('odometer', (_, raw) => { odoKm.textContent = raw == null ? '--' : raw.toLocaleString('en-US'); });
+
   // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
   const top = S('g'), sky = S('g', { role: 'img' }), picture = S('g', { transform: 'translate(497 15) scale(1.02)' });
   const clock = S('text', { x: 500, y: 35, class: 'mid dials-clock' }), temp = S('text', { x: 527, y: 35, class: 'dials-clock' });
@@ -260,7 +268,8 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       const k = mix(1, SMALL, m);
       sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, low, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
     });
-    for (const n of [...plates, shade, creditShade]) n.style.opacity = m;
+    for (const n of [...plates, shade, creditShade, odoShade]) n.style.opacity = m;
+    odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13) * SMALL - 443) * m).toFixed(1)})`); // 下の端を円とそろえる
     floor.style.opacity = 1 - m;
     node.classList.toggle('over-map', m > 0.5);
   };

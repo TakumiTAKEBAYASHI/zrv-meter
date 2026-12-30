@@ -170,6 +170,9 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-credit { animation: credit-away .6s 6s forwards; }
 #cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
 #cluster-svg .dials-range { font-size: 40px; font-weight: 700; }
+#cluster-svg .dials-odo { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#cluster-svg .dials-odo-word { fill: var(--ink2); font-size: 13px; }
+#cluster-svg .over-map .dials-odo-word { fill: #d5dbe3; }
 .dials-level.soc { stroke: #27b4ff; }
 .dials-level.fuelLevel { stroke: #e9edf2; }
 .dials-level.warn { stroke: #ff3b30; }

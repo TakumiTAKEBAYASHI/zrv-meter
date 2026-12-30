@@ -58,3 +58,7 @@ export const RANGE_NAMES = ['P', 'R', 'N', 'D'];
 export const BRAKE = 0x284004_01, LIGHT = 0x607020_01;
 export const BRAKE_AT = { byte: 15, bit: 0x01 };
 export const LIGHT_AT = { ecu: '60', did: '7020', byte: 19, bit: 0x04 };
+// 総走行距離（km）。メーターのコンピューター（60）の 7022 の、6番目から3バイト。
+// 同じ実車で、日をおいて増えることと、エンジンのコンピューター（10）の 2660 の値と一致することを確認した
+export const ODO = 0x607022;
+export const ODO_AT = { ecu: '60', did: '7022', byte: 6 };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ElmSession, Obd } from '../js/elm.js';
 import { DemoTransport } from '../js/demo.js';
 import { METRICS, lampsFrom } from '../js/metrics.js';
-import { BRAKE, LIGHT, RANGE } from '../js/pids.js';
+import { BRAKE, LIGHT, ODO, RANGE } from '../js/pids.js';
 import { Playback } from '../js/playback.js';
 import { Poller } from '../js/poller.js';
 import { Recorder } from '../js/recorder.js';
@@ -120,4 +120,33 @@ test('車のアイコンを出している間だけ、ブレーキを短い間�
   await run();
   assert.deepEqual(lamps(), { brake: true, tail: false, head: false, back: false });
   assert.deepEqual(lampsFrom(() => null), { brake: false, tail: false, head: false, back: false }); // 読めないときは消灯
+});
+
+test('総走行距離を読み取る。値が入っていないときや短い応答では null', async () => {
+  let reply;
+  const t = { write: async (c) => t.onData(`${c.startsWith('AT') ? 'OK' : reply}\r\r>`) };
+  const obd = new Obd(new ElmSession(t));
+  const meter = (km) => frames(`EC0000000000${km}${'00'.repeat(44)}`, '7022', '60');
+  for (const [hex, km] of [['003039', 12345], ['01E240', 123456], ['000000', null], ['FFFFFF', null]]) {
+    reply = meter(hex);
+    assert.equal(await obd.readOdo(), km);
+  }
+  reply = frames('EC000000000000', '7022', '60');
+  assert.equal(await obd.readOdo(), null);
+});
+
+test('総走行距離は約20秒ごとに読み、途切れても数分は出しておく', async (c) => {
+  const { obd } = await demo();
+  assert.ok(obd.supported.has(ODO));
+  c.mock.timers.enable({ apis: ['Date'], now: 7e12 });
+  const poller = new Poller(obd, [...PIDS_USED, RANGE, ODO]);
+  let reads = 0;
+  obd.readOdo = async () => { reads++; return 12345; };
+  for (let i = 0; i < 240; i++) { c.mock.timers.tick(250); await poller.cycle(); }
+  assert.equal(reads, 3);
+  assert.ok(poller.get(RANGE) != null);
+  c.mock.timers.tick(100000);
+  assert.equal(METRICS.odometer.value((p) => poller.get(p), obd.supported), 12345);
+  c.mock.timers.tick(100000);
+  assert.equal(poller.get(ODO), null);
 });
