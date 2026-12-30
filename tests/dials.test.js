@@ -18,7 +18,7 @@ test('停車中に接続したときだけ、針が一度振り切れて戻る�
     return n;
   };
   const wired = {};
-  const { move } = buildDials(S, (id, f) => { wired[id] = f; }, { dialsRpm: { max: 6000, redFrom: 5000 }, speedMax: 180, systemMax: 135 }, () => S('g'));
+  const { move } = buildDials(S, (id, f) => { wired[id] = f; }, { dialsRpm: { max: 6000, redFrom: 5000 }, speedMax: 180, systemMax: 135 }, () => S('g'), () => S('g'));
   let now = 0;
   const real = performance.now;
   performance.now = () => now;

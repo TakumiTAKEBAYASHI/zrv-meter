@@ -43,6 +43,21 @@ function tachPath(from, to, off = 0) {
 const setLength = (path, f) => { path.style.strokeDashoffset = 1 - clamp(f); };
 const gaugeLine = (d, cls) => S('path', { d, class: `meterline ${cls}`, pathLength: 1 });
 
+// 残量の絵。[塗り, 線, 中心のx, 中心のy]
+const LEVEL_ICONS = {
+  // 車のバッテリー（端子2つと −/＋）
+  soc: ['M5,0H13V5H5ZM27,0H35V5H27Z', 'M3,6H37Q39,6 39,8V27Q39,29 37,29H3Q1,29 1,27V8Q1,6 3,6ZM6,17.5H15M25,17.5H34M29.5,13V22', 20, 14.7],
+  // 給油機
+  fuelLevel: ['M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4', 13, 16.5],
+};
+// x, y は絵の中心
+const levelIcon = (id, x, y, size = 0.75) => {
+  const [solid, line, cx, cy] = LEVEL_ICONS[id];
+  const g = S('g', { class: 'icon', role: 'img', 'aria-label': METRICS[id].label, transform: `translate(${x - cx * size} ${y - cy * size}) scale(${size})` });
+  g.append(S('path', { d: solid, class: 'solid' }), S('path', { d: line, class: 'line' }));
+  return g;
+};
+
 // g: { read: () => {lat, long} | null, state: () => 状態, start: () => センサー開始,
 //      calibrate: (say) => 0G合わせ。結果の文を返す }
 // lampState: () => 点灯中のランプ（car.js の set() に渡す形）
@@ -467,7 +482,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   if (pages.length > 1) center.addEventListener('click', turnPage);
   add(center);
   if (map) {
-    dials = buildDials(S, on, c, evMark);
+    dials = buildDials(S, on, c, evMark, levelIcon);
     svg.append(dials.node);
     const DESIGN = 'zrv-design';
     try { design = localStorage.getItem(DESIGN) === 'dials' ? 1 : 0; } catch { /* 毎回、標準から始まる */ }
@@ -553,17 +568,8 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       line.classList.toggle('warn', raw != null && warn(raw));
     });
   };
-  const icon = (id, x, y, solid, line) => {
-    const g = S('g', { class: 'icon', role: 'img', 'aria-label': METRICS[id].label, transform: `translate(${x} ${y}) scale(.75)` });
-    g.append(S('path', { d: solid, class: 'solid' }), S('path', { d: line, class: 'line' }));
-    return g;
-  };
-  // 車のバッテリー（端子2つと −/＋）
-  const battery = icon('soc', 35, 336, 'M5,0H13V5H5ZM27,0H35V5H27Z', 'M3,6H37Q39,6 39,8V27Q39,29 37,29H3Q1,29 1,27V8Q1,6 3,6ZM6,17.5H15M25,17.5H34M29.5,13V22');
-  // 給油機
-  const pump = icon('fuelLevel', 942, 334, 'M0,30V3Q0,0 3,0H15Q18,0 18,3V30ZM3.5,4V12H14.5V4ZM-2,30H20V33H-2Z', 'M18,15H20Q23,15 23,18V24Q23,27 25.5,27Q28,27 28,24V10L22,4');
-  side('soc', false, 'F', 'E', 0, 100, () => false, battery);
-  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, pump);
+  side('soc', false, 'F', 'E', 0, 100, () => false, levelIcon('soc', 50, 347));
+  side('fuelLevel', true, 'F', 'E', 0, 100, (v) => v <= 12, levelIcon('fuelLevel', 951.75, 346.4));
   if (!wide) { for (const f of squeezes) f(0); showBand(0); }
   requestAnimationFrame(animate);
   return updates;

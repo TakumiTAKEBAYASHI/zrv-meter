@@ -172,9 +172,10 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-num.lit { fill: #fff; }
 #cluster-svg .dials-num.hot { fill: #d4564b; }
 #cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
-#cluster-svg .dials-big { font-style: italic; }
-#cluster-svg .dials-big .tiny, #cluster-svg .dials-big .small { font-style: normal; font-weight: 400; fill: var(--ink2); }
-#cluster-svg .dials-green { fill: #2fe08f; }
+#cluster-svg .dials-word { fill: #a9d8ff; font-size: 15px; font-weight: 700; letter-spacing: 1.5px; }
+#cluster-svg .dials-word.dials-charge-line { fill: #2fe08f; }
+.dials .icon { transition: opacity .2s; }
+.dials .icon.off { opacity: .3; }
 .flow-body { fill: none; stroke: #4a515c; stroke-width: 1.5; }
 .flow path { stroke-linejoin: round; }
 .pipe, .stream { fill: none; stroke-width: 7; stroke: #2b313b; }

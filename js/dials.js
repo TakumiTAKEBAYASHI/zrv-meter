@@ -1,7 +1,7 @@
 // 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 外側が車速、内側が電池と燃料
 import { RANGE_NAMES } from './pids.js';
 
-const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 112, SWEEP = 135; // 真上から左右に135度ずつ
+const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 126, SWEEP = 135; // HUB: 針の根元。真上から左右に135度ずつ
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -10,6 +10,7 @@ export const angle = (t) => (clamp(t) * 2 - 1) * SWEEP;
 // システム出力（kW）の割合（%）。エンジンと電池の合計。停車中は、発電していても走る力ではないので0
 export const share = (kW, kmh, max) => (kW == null ? null : kmh === 0 ? 0 : clamp((kW / max) * 100, -100, 100));
 
+const scale = (p) => (p - CHARGE) / (100 - CHARGE); // 内側の円での、割合（%）の位置
 const at = (cx, r, t) => { const a = (angle(t) * Math.PI) / 180; return [cx + r * Math.sin(a), Y - r * Math.cos(a)]; };
 const arc = (cx, r, from, to) => {
   const f = (p) => p.map((n) => n.toFixed(1)).join(',');
@@ -33,11 +34,15 @@ const DEFS = (S) => {
   gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
   gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
   gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
+  // 内側の円の文字を載せる線。「50」の位置が POWER の中央
+  for (const [id, from, to] of [['dials-charge-line', CHARGE, 0], ['dials-power-line', 0, 100]]) {
+    defs.append(S('path', { id, d: arc(LEFT, IN - 28, scale(from), scale(to)) }));
+  }
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数。{ node, move(dt, jump) } を返す
-export function buildDials(S, on, c, evMark) {
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数。{ node, move(dt, jump) } を返す
+export function buildDials(S, on, c, evMark, levelIcon) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
   const add = (...nodes) => into.append(...nodes);
@@ -70,7 +75,7 @@ export function buildDials(S, on, c, evMark) {
     });
     // 針。光は、太さの違う薄い形を重ねる
     const needle = S('g');
-    const blade = (wide, tip, cls) => S('path', { d: `M${cx - wide},${Y - IN - 15}L${cx - tip},${Y - OUT + 3}H${cx + tip}L${cx + wide},${Y - IN - 15}Z`, class: cls });
+    const blade = (wide, tip, cls) => S('path', { d: `M${cx - wide},${Y - HUB}L${cx - tip},${Y - OUT + 3}H${cx + tip}L${cx + wide},${Y - HUB}Z`, class: cls });
     needle.append(...[14, 12, 10, 8, 6].map((w) => blade(w, w * 0.45, 'dials-halo')), blade(4, 1.6, 'dials-needle'));
     add(needle);
     return (t) => {
@@ -94,20 +99,16 @@ export function buildDials(S, on, c, evMark) {
 
   // ---- 左の内側: システム出力。4%ごとに区切る ----
   into = node;
-  const span = 100 - CHARGE, scale = (p) => (p - CHARGE) / span, zero = scale(0);
+  const zero = scale(0);
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
-  for (const p of [0, 50, 100]) {
-    spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
-    const [x, y] = at(LEFT, IN - 28, scale(p));
-    text(x, y + 6, 'tiny mid', p);
+  for (const p of [0, 50, 100]) spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
+  // 弧に沿わせた文字
+  for (const [id, word] of [['dials-charge-line', 'CHARGE'], ['dials-power-line', 'POWER']]) {
+    const n = text(null, null, `mid dials-word ${id}`, null);
+    n.append(S('textPath', { href: `#${id}`, startOffset: '50%' }, word));
   }
-  const percent = text(LEFT, Y + 20, 'value mid dials-big', null, { 'font-size': 62 });
-  const number = S('tspan');
-  percent.append(number, S('tspan', { class: 'small', dx: 4 }, '%'));
-  text(LEFT, Y + 47, 'tiny mid', 'システム出力');
-  text(LEFT - 45, Y + 78, 'tiny mid dials-green', '充電');
 
   // ---- 右の外側: 車速 ----
   const marks = c.speedMax / 20;
@@ -116,22 +117,19 @@ export function buildDials(S, on, c, evMark) {
 
   // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
   add(S('path', { d: arc(RIGHT, IN + 11, 0, 1), class: 'dials-rim thin' }));
-  for (const [id, name, side, low] of [['soc', '電池', -1, -1], ['fuelLevel', '燃料', 1, 12]]) {
+  for (const [id, side, low] of [['soc', -1, -1], ['fuelLevel', 1, 12]]) {
     const from = side < 0 ? 0 : 1, to = 0.5 + side * 0.02, d = arc(RIGHT, IN, from, to);
     const level = line(d, `dials-level ${id}`);
     add(S('path', { d, class: 'dials-track' }), level);
     for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
-    const x = RIGHT + side * 42;
-    text(x, Y - 14, 'tiny mid', name);
-    const value = text(x, Y + 18, 'value mid dials-big', null, { 'font-size': 32 }), digits = S('tspan');
-    value.append(digits, S('tspan', { class: 'tiny', dx: 2 }, '%'));
-    on(id, (v, raw) => {
-      digits.textContent = v.text;
+    const mark = levelIcon(id, RIGHT + side * 36, Y, 1.05);
+    add(mark);
+    on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
       level.classList.toggle('warn', raw != null && raw <= low);
+      mark.classList.toggle('off', raw == null); // 読めないときは薄くして、残量0と見分ける
     });
   }
-  add(S('rect', { x: RIGHT - 0.75, y: Y - 34, width: 1.5, height: 62, fill: 'url(#sep)' }));
 
   // ---- 中央: EVマークとシフトレンジ ----
   const ev = evMark();
@@ -175,7 +173,6 @@ export function buildDials(S, on, c, evMark) {
   on('totalPower', (_, raw) => {
     const p = share(raw, kmh, c.systemMax);
     hands.share.goal = p ?? 0;
-    number.textContent = p == null ? '--' : String(Math.round(p)).replace(/^-0$/, '0');
   });
   const move = (dt, jump) => {
     if (node.style.display === 'none') return; // 見えていない間は描かない
