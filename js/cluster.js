@@ -6,7 +6,7 @@ import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
 import { onBand, slide } from './slide.js';
 import { NO_FLOW, flowOf } from './flow.js';
-import { buildDials, onDial } from './dials.js';
+import { buildDials, lowFor, onDial } from './dials.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -15,6 +15,7 @@ const S = (tag, attrs = {}, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
+const CREDIT_LINE = 21; // 背景の地図の下の端で、権利の表記1行に空ける高さ（px）
 const BAND = 412; // 地図を広げたときの、帯の上端（赤い線）
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -104,7 +105,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   svg.append(standard);
   let dials = null, design = 0;
   // 円のデザインで、地図を背景に出すか（back）と、その途中の度合い（behind、0〜1）
-  let back = false, behind = 0, fade = null;
+  let back = false, behind = 0, fade = null, low; // low: 背景に地図があるときの、円の中心の高さ
 
   // ---- タコメーター ----
   const red = c.redFrom / c.rpmMax;
@@ -533,7 +534,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       if (behind === goal) return;
       const was = behind, next = behind + (goal - behind) * (1 - Math.exp(-dt / 90));
       behind = still.matches || Math.abs(goal - next) < 0.004 ? goal : next;
-      dials.over(behind);
+      dials.over(behind, low);
       if (!was || !behind) { place(); map.change(mapOn(), false); }
       arrange();
     };
@@ -541,7 +542,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     svg.parentElement.addEventListener('click', (e) => {
       if (!design || wide) return;
       const r = svg.getBoundingClientRect(), k = Math.min(r.width / 1000, r.height / 480);
-      if (onDial((e.clientX - r.left - r.width / 2) / k + 500, (e.clientY - r.top - r.height / 2) / k + 240, behind)) return;
+      if (onDial((e.clientX - r.left - r.width / 2) / k + 500, (e.clientY - r.top - r.height / 2) / k + 240, behind, low)) return;
       back = !back;
       try { localStorage.setItem(BACK, back ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
       if (back) map.change(true, true);
@@ -563,6 +564,10 @@ export function buildCluster(svg, g, lampState, tireState, map) {
         for (const name of Object.keys(css)) css[name] = null;
         map.box.style.setProperty('--band', `${(map.box.getBoundingClientRect().bottom - svg.getBoundingClientRect().top - (h - 480 * k) / 2 - BAND * k) * (behind ? wide : 1)}px`);
         map.box.style.setProperty('--dome', `${36 * k}px`); // 中央の、速度の盛り上がり
+        if (behind && k) { // 円は、地図の下の端にある1行の権利の表記の、すぐ上まで下げる
+          low = lowFor((map.box.getBoundingClientRect().bottom - CREDIT_LINE - svg.getBoundingClientRect().top - h / 2) / k + 240);
+          dials.over(behind, low);
+        }
       } else map.box.style.setProperty('--band', '0px');
       for (const [name, v] of Object.entries(css)) map.box.style[name] = v == null ? '' : `${v}px`;
     };
@@ -584,7 +589,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     };
     const go = slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true), skip: map.skip,
       side: { set: arrange, done: swap, range: () => svg.clientWidth } });
-    dials.over(behind);
+    dials.over(behind, low);
     place();
     arrange();
     showing();

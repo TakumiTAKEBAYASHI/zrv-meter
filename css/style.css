@@ -187,6 +187,8 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .over-map .dials-credit text { fill: #fff; }
 .over-map .tick { stroke: #c9d3df; }
 #live-map.behind :is(.live-map-grip, .live-map-zoom, .live-map-back, .live-map-tilt, .live-map-theme, .live-map-north, .live-map-voice, .live-map-talk, .live-map-road, .live-map-ask, .live-map-picks) { display: none !important; }
+/* 地図の操作のボタンがないので、権利の表記を1行で右下の隅に置ける */
+#live-map.behind .live-map-credit { right: max(10px, env(safe-area-inset-right)); max-width: none; white-space: nowrap; }
 #live-map.behind .live-map-turn { left: max(8px, env(safe-area-inset-left)); }
 #live-map.behind .live-map-dest { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; max-width: 28%; }
 #live-map.behind .live-map-dest svg { grid-row: span 2; }

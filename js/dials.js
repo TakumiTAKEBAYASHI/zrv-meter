@@ -8,9 +8,11 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 // 地図を背景にしたときの円。大きさの倍率と、中心の移り先。端は画面の余白に少しはみ出す
 const SMALL = 0.8, SIDES = [[LEFT, 150], [RIGHT, 850]], LOW = 285;
+// 円の下の端を y に合わせるときの、中心の高さ
+export const lowFor = (y) => y - (OUT + 13) * SMALL;
 const mix = (a, b, m) => a + (b - a) * m;
-// 点 (x, y) が、どちらかの円の上か。m: 地図を背景にした度合い（0〜1）
-export const onDial = (x, y, m) => SIDES.some(([from, to]) => Math.hypot(x - mix(from, to, m), y - mix(Y, LOW, m)) < (OUT + 20) * mix(1, SMALL, m));
+// 点 (x, y) が、どちらかの円の上か。m: 地図を背景にした度合い（0〜1）、low: そのときの円の中心の高さ
+export const onDial = (x, y, m, low = LOW) => SIDES.some(([from, to]) => Math.hypot(x - mix(from, to, m), y - mix(Y, low, m)) < (OUT + 20) * mix(1, SMALL, m));
 
 // 割合 t（0〜1）の、真上からの角度（度、右回り）
 export const angle = (t) => (clamp(t) * 2 - 1) * SWEEP;
@@ -53,7 +55,7 @@ const DEFS = (S) => {
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y), over(m) } を返す
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y), over(m, low) } を返す
 export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
@@ -252,11 +254,11 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   };
   // 画面の上端に時刻を合わせる。y: 上端の位置（縦に余りがあると負になる）
   const fit = (y) => top.setAttribute('transform', `translate(0 ${y.toFixed(1)})`);
-  // 地図を背景にする度合い（0〜1）。円は小さくなって左右の端へ寄り、下に半透明の黒を敷く
-  const over = (m) => {
+  // 地図を背景にする度合い（0〜1）。円は小さくなって左右の端へ寄って low の高さまで下がり、下に半透明の黒を敷く
+  const over = (m, low = LOW) => {
     SIDES.forEach(([from, to], i) => {
       const k = mix(1, SMALL, m);
-      sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, LOW, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
+      sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, low, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
     });
     for (const n of [...plates, shade, creditShade]) n.style.opacity = m;
     floor.style.opacity = 1 - m;
