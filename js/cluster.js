@@ -564,7 +564,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
         for (const name of Object.keys(css)) css[name] = null;
         map.box.style.setProperty('--band', `${(map.box.getBoundingClientRect().bottom - svg.getBoundingClientRect().top - (h - 480 * k) / 2 - BAND * k) * (behind ? wide : 1)}px`);
         map.box.style.setProperty('--dome', `${36 * k}px`); // 中央の、速度の盛り上がり
-        if (behind && k) { // 円は、地図の下の端にある1行の権利の表記の、すぐ上まで下げる
+        if (behind && k) { // 円は、地図の下の端にある1行の権利の表記に、影がかからないところまで下げる
           low = lowFor((map.box.getBoundingClientRect().bottom - CREDIT_LINE - svg.getBoundingClientRect().top - h / 2) / k + 240);
           dials.over(behind, low);
         }

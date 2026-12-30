@@ -59,6 +59,6 @@ test('停車中に接続したときだけ、針が一度振り切れて戻る�
 test('円のないところかを見分ける。地図を背景にすると、円は小さく端へ寄る', () => {
   assert.deepEqual([onDial(226, 236, 0), onDial(774, 40, 0), onDial(500, 240, 0), onDial(500, 30, 0)], [true, true, false, false]);
   assert.deepEqual([onDial(150, 285, 1), onDial(400, 236, 0), onDial(400, 236, 1), onDial(150, 90, 1)], [true, true, false, false]);
-  assert.equal(lowFor(500), 336);
+  assert.equal(lowFor(500), 292);
   assert.deepEqual([onDial(150, 490, 1, 336), onDial(150, 150, 1, 336), onDial(150, 236, 0, 336)], [true, false, true]);
 });

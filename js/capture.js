@@ -1,7 +1,7 @@
 // 今の画面を画像にする。表示中の文字・背景・図を canvas に描き直す（iPhoneのスクリーンショット機能は使わない）
 const SCALE = 2;
 const PAD = 12;
-const SVG_STYLES = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linejoin', 'stroke-linecap', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'visibility', 'display', 'font-size', 'font-weight', 'font-family', 'font-style', 'text-anchor', 'transform', 'transform-origin', 'transform-box', 'font-variant-numeric', 'letter-spacing'];
+const SVG_STYLES = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linejoin', 'stroke-linecap', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'visibility', 'display', 'font-size', 'font-weight', 'font-family', 'font-style', 'text-anchor', 'transform', 'transform-origin', 'transform-box', 'font-variant-numeric', 'letter-spacing', 'paint-order'];
 
 async function drawSvg(ctx, svg, box) {
   const copy = svg.cloneNode(true);

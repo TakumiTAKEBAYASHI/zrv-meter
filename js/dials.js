@@ -8,8 +8,9 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 // 地図を背景にしたときの円。大きさの倍率と、中心の移り先。端は画面の余白に少しはみ出す
 const SMALL = 0.8, SIDES = [[LEFT, 150], [RIGHT, 850]], LOW = 285;
-// 円の下の端を y に合わせるときの、中心の高さ
-export const lowFor = (y) => y - (OUT + 13) * SMALL;
+const CAST = 46, CAST_DOWN = 9; // 大きい円が背景に落とす影の、広がりと下へのずれ
+// 円の影の下の端を y に合わせるときの、中心の高さ
+export const lowFor = (y) => y - (OUT + 13 + CAST + CAST_DOWN) * SMALL;
 const mix = (a, b, m) => a + (b - a) * m;
 // 点 (x, y) が、どちらかの円の上か。m: 地図を背景にした度合い（0〜1）、low: そのときの円の中心の高さ
 export const onDial = (x, y, m, low = LOW) => SIDES.some(([from, to]) => Math.hypot(x - mix(from, to, m), y - mix(Y, low, m)) < (OUT + 20) * mix(1, SMALL, m));
@@ -29,7 +30,6 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
-const CAST = 46, CAST_DOWN = 9; // 大きい円が背景に落とす影の、広がりと下へのずれ
 const WORD_GAP = 0.045; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
 const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
 const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
@@ -219,25 +219,23 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   });
 
   // ---- 総走行距離（下の真ん中） ----
-  const odo = S('g'), odoShade = S('rect', { x: 412, y: 415, width: 176, height: 28, rx: 14, class: 'dials-plate' });
+  const odo = S('g', { class: 'dials-free' });
   const odoText = S('text', { x: 500, y: 436, class: 'mid dials-odo' }), odoKm = S('tspan', { dx: 7 }, '--');
   odoText.append(S('tspan', { class: 'dials-odo-word' }, 'ODO'), odoKm, S('tspan', { dx: 5, class: 'dials-odo-word' }, 'km'));
-  odo.append(odoShade, odoText);
+  odo.append(odoText);
   node.append(odo);
   on('odometer', (_, raw) => { odoKm.textContent = raw == null ? '--' : raw.toLocaleString('en-US'); });
 
   // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
-  const top = S('g'), sky = S('g', { role: 'img' }), picture = S('g', { transform: 'translate(497 15) scale(1.02)' });
+  const top = S('g', { class: 'dials-free' }), sky = S('g', { role: 'img' }), picture = S('g', { transform: 'translate(497 15) scale(1.02)' }), pictureEdge = S('g', { class: 'dials-sky-edge' }), pictureBody = S('g');
   const clock = S('text', { x: 500, y: 35, class: 'mid dials-clock' }), temp = S('text', { x: 527, y: 35, class: 'dials-clock' });
   const credit = S('g', { class: 'dials-credit' }), source = S('text', { x: 500, y: 60, class: 'mid' });
-  const shade = S('rect', { y: 9, height: 38, rx: 19, class: 'dials-plate' }), creditShade = S('rect', { y: 49, height: 15, rx: 7.5, class: 'dials-plate' });
-  credit.append(creditShade, source);
+  picture.append(pictureEdge, pictureBody);
+  credit.append(source);
   sky.append(picture, temp, credit);
   sky.style.display = 'none';
-  top.append(shade, clock, sky);
+  top.append(clock, sky);
   node.append(top);
-  const widen = (rect, half) => { rect.setAttribute('x', 500 - half); rect.setAttribute('width', half * 2); };
-  widen(shade, 44);
   let shown = null;
   // 時刻の右に、天気の絵と気温。あるときは、時刻を左に寄せて全体を真ん中に見せる
   const showSky = (w) => {
@@ -247,13 +245,11 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     clock.setAttribute('x', w ? 485 : 500);
     clock.classList.toggle('mid', !w);
     clock.classList.toggle('end', !!w);
-    widen(shade, w ? 80 : 44);
     if (!w) return;
-    picture.replaceChildren(...(WEATHER_ICONS[w.kind] ?? []).map(([tag, attrs]) => S(tag, attrs)));
+    for (const g of [pictureEdge, pictureBody]) g.replaceChildren(...(WEATHER_ICONS[w.kind] ?? []).map(([tag, attrs]) => S(tag, attrs)));
     temp.setAttribute('x', w.kind ? 527 : 500);
     temp.textContent = `${Math.round(w.temp) || 0}°C`; // -0 を 0 にする
     source.textContent = w.credit;
-    widen(creditShade, 90);
     sky.setAttribute('aria-label', `${WEATHER_NAMES[w.kind] ?? ''} ${temp.textContent}`);
   };
   let minute = null;
@@ -309,9 +305,9 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       const k = mix(1, SMALL, m);
       sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, low, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
     });
-    for (const n of [...plates, shade, creditShade, odoShade]) n.style.opacity = m;
+    for (const n of plates) n.style.opacity = m;
     for (const n of solids) n.style.opacity = mix(1, 0.4, m);
-    odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13) * SMALL - 443) * m).toFixed(1)})`); // 下の端を円とそろえる
+    odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13) * SMALL - 437) * m).toFixed(1)})`); // 下の端を円とそろえる
     floor.style.opacity = 1 - m;
     node.classList.toggle('over-map', m > 0.5);
   };

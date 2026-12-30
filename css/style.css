@@ -193,11 +193,16 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .over-map :is(.dials-num:not(.lit, .hot), .tiny) { fill: #d5dbe3; }
 #cluster-svg .over-map .dials-num.hot { fill: #ff8a7e; }
 #cluster-svg .over-map .dials-credit text { fill: #fff; }
+/* 円の外の文字（時刻・気温・総走行距離）は下地を敷かず、地図の色に合わせて白か黒にする。細い縁取りで、道や地名の上でも読めるように */
+#cluster-svg .over-map .dials-free text { stroke: #0c0f14; stroke-width: 3.5; stroke-opacity: .7; stroke-linejoin: round; paint-order: stroke; }
+#live-map[data-theme="light"] ~ #cluster-svg .over-map .dials-free :is(text, tspan) { fill: #11161d; stroke: #fff; stroke-opacity: .85; }
+.dials-sky-edge { display: none; }
+#live-map[data-theme="light"] ~ #cluster-svg .over-map .dials-sky-edge { display: inline; }
+#cluster-svg .dials-sky-edge > * { stroke: #3b4656; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .over-map .tick { stroke: #c9d3df; }
 #live-map.behind :is(.live-map-grip, .live-map-zoom, .live-map-back, .live-map-tilt, .live-map-theme, .live-map-north, .live-map-voice, .live-map-talk, .live-map-road, .live-map-ask, .live-map-picks) { display: none !important; }
 /* 地図の操作のボタンがないので、権利の表記を1行で右下の隅に置ける */
 #live-map.behind .live-map-credit { right: max(10px, env(safe-area-inset-right)); max-width: none; white-space: nowrap; }
-#live-map.wide.behind .live-map-credit { padding: 0 7px; border-radius: 7px; background: rgba(5, 5, 6, .62); color: #fff; text-shadow: none; } /* 円の影の中でも読めるように */
 #live-map.behind .live-map-turn { left: max(8px, env(safe-area-inset-left)); }
 #live-map.behind .live-map-dest { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; max-width: 28%; }
 #live-map.behind .live-map-dest svg { grid-row: span 2; }
