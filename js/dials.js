@@ -57,7 +57,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   const text = (x, y, cls, value, attrs) => { const n = S('text', { x, y, class: cls, ...attrs }, value); add(n); return n; };
 
   // 外側の円（回転数と車速で共用）。{ draw(割合) } を返す
-  const gauge = (cx, bed, { marks, minor, names, red = 2, far }) => {
+  const gauge = (cx, bed, { marks, minor, names, red = 2, far, small }) => {
     add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed', stroke: `url(#${bed})` }));
     if (red < 1) add(S('path', { d: arc(cx, OUT - 34, 0, 1), class: 'dials-bed dials-bed-hot', stroke: 'url(#dials-bed-hot)' }));
     add(S('path', { d: arc(cx, OUT + 11, 0, 1), class: 'dials-rim' }), S('path', { d: arc(cx, OUT, 0, 1), class: 'dials-track' }));
@@ -75,8 +75,8 @@ export function buildDials(S, on, c, evMark, levelIcon) {
       spoke(cx, OUT - 11, OUT - (big ? 26 : 17), t, `tick${big ? ' major' : ''}${t >= red ? ' hot' : ''}`);
     }
     const labels = names.map((name, i) => {
-      const t = i / marks, [x, y] = at(cx, OUT - far(name), t);
-      return { t, n: text(x, y + 9, `mid dials-num${t >= red ? ' hot' : ''}${name > 99 ? ' long' : ''}`, name), lit: null };
+      const t = i / marks, [x, y] = at(cx, OUT - far, t);
+      return { t, n: text(x, y + 9, `mid dials-num${t >= red ? ' hot' : ''}${small ? ' small-num' : ''}`, name), lit: null };
     });
     // 針。同じ細さのまま、内側の円に近づくと消えていく。光は、太さの違う薄い形を重ねる
     const needle = S('g');
@@ -99,7 +99,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   // ---- 左の外側: エンジン回転数 ----
   into = left;
   const { max: rpmMax, redFrom } = c.dialsRpm, red = redFrom / rpmMax, steps = rpmMax / 1000;
-  const drawRpm = gauge(LEFT, 'dials-bed-l', { marks: steps, minor: 5, red, names: Array.from({ length: steps + 1 }, (_, i) => i), far: () => 43 });
+  const drawRpm = gauge(LEFT, 'dials-bed-l', { marks: steps, minor: 5, red, names: Array.from({ length: steps + 1 }, (_, i) => i), far: 43 });
   text(LEFT, Y + 158, 'tiny mid', '×1000 rpm');
 
   // ---- 左の内側: システム出力。4%ごとに区切る ----
@@ -121,7 +121,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
 
   // ---- 右の外側: 車速 ----
   const marks = c.speedMax / 20;
-  const drawSpeed = gauge(RIGHT, 'dials-bed-r', { marks, minor: 4, names: Array.from({ length: marks + 1 }, (_, i) => i * 20), far: (v) => (v < 100 ? 46 : 48) });
+  const drawSpeed = gauge(RIGHT, 'dials-bed-r', { marks, minor: 4, names: Array.from({ length: marks + 1 }, (_, i) => i * 20), far: 54, small: true });
   text(RIGHT, Y + 158, 'tiny mid', 'km/h');
 
   // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
@@ -156,7 +156,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   });
 
   // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
-  const clock = text(500, 38, 'mid dials-clock', '');
+  const clock = text(500, 35, 'mid dials-clock', '');
   let minute = null;
   const tellTime = () => {
     const m = Math.floor(Date.now() / 60000);
@@ -202,6 +202,6 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     }
   };
   // 画面の上端に時刻を合わせる。top: 上端のy（縦に余りがあると負になる）
-  const fit = (top) => clock.setAttribute('y', (top + 38).toFixed(1));
+  const fit = (top) => clock.setAttribute('y', (top + 35).toFixed(1));
   return { node, move, fit };
 }

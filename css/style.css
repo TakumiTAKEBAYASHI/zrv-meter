@@ -164,13 +164,13 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .dials .tick.hot { stroke: #ff6a5e; }
 #cluster-svg .dials-needle { fill: url(#dials-hand); }
 #cluster-svg .dials-halo { fill: url(#dials-hand); fill-opacity: .08; }
-#cluster-svg .dials-clock { font-size: 28px; font-weight: 600; }
+#cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
 #cluster-svg .dials-range { font-size: 40px; font-weight: 700; }
 .dials-level.soc { stroke: #27b4ff; }
 .dials-level.fuelLevel { stroke: #e9edf2; }
 .dials-level.warn { stroke: #ff3b30; }
 #cluster-svg .dials-num { fill: #8593a6; font-size: 29px; font-weight: 600; font-style: italic; transition: fill .2s; }
-#cluster-svg .dials-num.long { font-size: 24px; }
+#cluster-svg .dials-num.small-num { font-size: 24px; }
 #cluster-svg .dials-num.lit { fill: #fff; }
 #cluster-svg .dials-num.hot { fill: #d4564b; }
 #cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
