@@ -6,6 +6,12 @@ const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 1
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
+// 地図を背景にしたときの円。大きさの倍率と、中心の移り先
+const SMALL = 0.8, SIDES = [[LEFT, 180], [RIGHT, 820]], LOW = 285;
+const mix = (a, b, m) => a + (b - a) * m;
+// 点 (x, y) が、どちらかの円の上か。m: 地図を背景にした度合い（0〜1）
+export const onDial = (x, y, m) => SIDES.some(([from, to]) => Math.hypot(x - mix(from, to, m), y - mix(Y, LOW, m)) < (OUT + 20) * mix(1, SMALL, m));
+
 // 割合 t（0〜1）の、真上からの角度（度、右回り）
 export const angle = (t) => (clamp(t) * 2 - 1) * SWEEP;
 // システム出力（kW）の割合（%）。エンジンと電池の合計。停車中は、発電していても走る力ではないので0
@@ -47,7 +53,7 @@ const DEFS = (S) => {
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y) } を返す
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y), over(m) } を返す
 export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
@@ -95,7 +101,12 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     };
   };
 
-  node.append(DEFS(S), S('ellipse', { cx: 500, cy: 452, rx: 330, ry: 53, fill: 'url(#dials-floor)' }), S('rect', { x: 300, y: 451, width: 400, height: 1.6, fill: 'url(#dials-horizon)' }), left);
+  const floor = S('g'), sides = SIDES.map(() => S('g', { class: 'dials-side' })), [leftSide, rightSide] = sides;
+  floor.append(S('ellipse', { cx: 500, cy: 452, rx: 330, ry: 53, fill: 'url(#dials-floor)' }), S('rect', { x: 300, y: 451, width: 400, height: 1.6, fill: 'url(#dials-horizon)' }));
+  // 地図を背景にしたときに、円の下に敷く半透明の黒
+  const plates = SIDES.map(([cx], i) => { const n = S('circle', { cx, cy: Y, r: OUT + 13, class: 'dials-plate' }); sides[i].append(n); return n; });
+  leftSide.append(left);
+  node.append(DEFS(S), floor, ...sides);
 
   // ---- 左の外側: エンジン回転数 ----
   into = left;
@@ -104,7 +115,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   text(LEFT, Y + 158, 'tiny mid', '×1000 rpm');
 
   // ---- 左の内側: システム出力。4%ごとに区切る ----
-  into = node;
+  into = leftSide;
   const zero = scale(0);
   const drive = line(arc(LEFT, IN, zero, 1), 'dials-drive'), charge = line(arc(LEFT, IN, zero, 0), 'dials-charge');
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
@@ -128,6 +139,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   add(pointer);
 
   // ---- 右の外側: 車速 ----
+  into = rightSide;
   const marks = c.speedMax / 20;
   const drawSpeed = gauge(RIGHT, 'dials-bed-r', { marks, minor: 4, names: Array.from({ length: marks + 1 }, (_, i) => i * 20), far: 54, small: true });
   text(RIGHT, Y + 158, 'tiny mid', 'km/h');
@@ -156,7 +168,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
   const ev = evMark();
   ev.setAttribute('transform', `translate(${LEFT - 30} ${Y + 53}) scale(.06)`);
-  add(ev);
+  leftSide.append(ev);
   const range = text(RIGHT, Y + 131, 'mid dials-range', null, { role: 'img' });
   on('shiftRange', (_, raw) => {
     range.textContent = RANGE_NAMES[raw] ?? '';
@@ -166,11 +178,15 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
   const top = S('g'), sky = S('g', { role: 'img' }), picture = S('g', { transform: 'translate(497 15) scale(1.02)' });
   const clock = S('text', { x: 500, y: 35, class: 'mid dials-clock' }), temp = S('text', { x: 527, y: 35, class: 'dials-clock' });
-  const credit = S('text', { x: 500, y: 54, class: 'mid dials-credit' });
+  const credit = S('g', { class: 'dials-credit' }), source = S('text', { x: 500, y: 60, class: 'mid' });
+  const shade = S('rect', { y: 9, height: 38, rx: 19, class: 'dials-plate' }), creditShade = S('rect', { y: 49, height: 15, rx: 7.5, class: 'dials-plate' });
+  credit.append(creditShade, source);
   sky.append(picture, temp, credit);
   sky.style.display = 'none';
-  top.append(clock, sky);
-  add(top);
+  top.append(shade, clock, sky);
+  node.append(top);
+  const widen = (rect, half) => { rect.setAttribute('x', 500 - half); rect.setAttribute('width', half * 2); };
+  widen(shade, 44);
   let shown = null;
   // 時刻の右に、天気の絵と気温。あるときは、時刻を左に寄せて全体を真ん中に見せる
   const showSky = (w) => {
@@ -180,11 +196,13 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     clock.setAttribute('x', w ? 485 : 500);
     clock.classList.toggle('mid', !w);
     clock.classList.toggle('end', !!w);
+    widen(shade, w ? 80 : 44);
     if (!w) return;
     picture.replaceChildren(...(WEATHER_ICONS[w.kind] ?? []).map(([tag, attrs]) => S(tag, attrs)));
     temp.setAttribute('x', w.kind ? 527 : 500);
     temp.textContent = `${Math.round(w.temp) || 0}°C`; // -0 を 0 にする
-    credit.textContent = w.credit;
+    source.textContent = w.credit;
+    widen(creditShade, 90);
     sky.setAttribute('aria-label', `${WEATHER_NAMES[w.kind] ?? ''} ${temp.textContent}`);
   };
   let minute = null;
@@ -234,5 +252,16 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   };
   // 画面の上端に時刻を合わせる。y: 上端の位置（縦に余りがあると負になる）
   const fit = (y) => top.setAttribute('transform', `translate(0 ${y.toFixed(1)})`);
-  return { node, move, fit };
+  // 地図を背景にする度合い（0〜1）。円は小さくなって左右の端へ寄り、下に半透明の黒を敷く
+  const over = (m) => {
+    SIDES.forEach(([from, to], i) => {
+      const k = mix(1, SMALL, m);
+      sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, LOW, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
+    });
+    for (const n of [...plates, shade, creditShade]) n.style.opacity = m;
+    floor.style.opacity = 1 - m;
+    node.classList.toggle('over-map', m > 0.5);
+  };
+  over(0);
+  return { node, move, fit, over };
 }

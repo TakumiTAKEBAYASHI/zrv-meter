@@ -525,13 +525,14 @@ const mapAsk = new MapAsk(document.querySelector('.live-map-talk'), document.que
 });
 let mapPage = false, turnAt = 0;
 // 縦画面・診断・別のページの表示中は、通信もGPSも止める
+const mapOpen = () => $('live-map').matches('.wide:not(.behind)'); // 地図だけを全面に広げているか
 const mapShown = () => mapPage && !document.hidden && $('cluster').getClientRects().length > 0;
 function drawMap() {
   requestAnimationFrame(drawMap);
   const show = !!poller && wanted && mapShown();
   $('live-map').classList.toggle('on', show);
   $('cluster').classList.toggle('map-on', show);
-  if (!show || !$('live-map').classList.contains('wide')) mapAsk.close();
+  if (!show || !mapOpen()) mapAsk.close();
   if (!poller || (watchId == null && !demoGps && !gpsProblem)) return;
   const now = Date.now();
   if (now - turnAt >= 200) {
@@ -555,7 +556,7 @@ let roadAt = 0;
 function drawRoad(at, kmh, left, now) {
   if (now - roadAt < 500) return;
   roadAt = now;
-  if (!$('live-map').classList.contains('wide')) return;
+  if (!mapOpen()) return;
   highway.load();
   // デモは高速道路を走らないので、東名高速を走っていることにして見せる
   const next = isDemo ? highway.demo(demoGps?.gone ?? 0, kmh, now) : highway.update(at, kmh ?? (follower.gpsSpeed == null ? null : follower.gpsSpeed * 3.6), guide.route, left, now);

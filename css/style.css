@@ -144,7 +144,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 /* 2つの円のデザイン（js/dials.js） */
 .dials { --tail: #bfe0ff; --base: #5f8fc4; }
 .dials-left.hot { --tail: #ff6a55; --base: #c0392c; }
-.dials > path, .dials-left > path { fill: none; }
+.dials-side > path, .dials-left > path { fill: none; }
 .dials-bed { stroke-width: 68; }
 .dials-bed-hot { opacity: 0; transition: opacity .25s; }
 .dials-left.hot .dials-bed-hot { opacity: 1; }
@@ -166,7 +166,8 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-halo { fill: url(#dials-hand); fill-opacity: .08; }
 #cluster-svg .dials-pointer { fill: #fff; }
 #cluster-svg .dials-pointer-halo { fill: #cfe6ff; fill-opacity: .12; }
-#cluster-svg .dials-credit { fill: var(--ink2); font-size: 11px; animation: credit-away .6s 6s forwards; }
+#cluster-svg .dials-credit text { fill: var(--ink2); font-size: 11px; }
+#cluster-svg .dials-credit { animation: credit-away .6s 6s forwards; }
 #cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
 #cluster-svg .dials-range { font-size: 40px; font-weight: 700; }
 .dials-level.soc { stroke: #27b4ff; }
@@ -178,6 +179,18 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-num.hot { fill: #d4564b; }
 #cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
 #cluster-svg .dials-mark { fill: #e9edf2; font-size: 12px; font-weight: 600; }
+/* 地図を背景にしたとき。円の下に半透明の黒を敷き、暗い文字を明るくして読めるようにする */
+.dials-plate { fill: #050506; fill-opacity: .68; }
+.over-map .dials-track { stroke-opacity: .7; }
+#cluster-svg .over-map :is(.dials-num:not(.lit, .hot), .tiny) { fill: #d5dbe3; }
+#cluster-svg .over-map .dials-num.hot { fill: #ff8a7e; }
+#cluster-svg .over-map .dials-credit text { fill: #fff; }
+.over-map .tick { stroke: #c9d3df; }
+#live-map.behind :is(.live-map-grip, .live-map-zoom, .live-map-back, .live-map-tilt, .live-map-theme, .live-map-north, .live-map-voice, .live-map-talk, .live-map-road, .live-map-ask, .live-map-picks) { display: none !important; }
+#live-map.behind .live-map-turn { left: max(8px, env(safe-area-inset-left)); }
+#live-map.behind .live-map-dest { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; max-width: 28%; }
+#live-map.behind .live-map-dest svg { grid-row: span 2; }
+#live-map.behind .live-map-dest b { white-space: nowrap; }
 #cluster-svg .dials-word { fill: #a9d8ff; font-size: 11px; font-weight: 600; letter-spacing: .8px; }
 #cluster-svg .dials-word.dials-charge-line { fill: #2fe08f; text-anchor: end; }
 .dials .icon { transition: opacity .2s; }

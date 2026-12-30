@@ -6,7 +6,7 @@ import { buildCar } from './car.js';
 import { WHEELS, tireAlert } from './tires.js';
 import { onBand, slide } from './slide.js';
 import { NO_FLOW, flowOf } from './flow.js';
-import { buildDials } from './dials.js';
+import { buildDials, onDial } from './dials.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}, text) => {
@@ -103,6 +103,8 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   standard.append(backdrop, upper, core, lower, band);
   svg.append(standard);
   let dials = null, design = 0;
+  // 円のデザインで、地図を背景に出すか（back）と、その途中の度合い（behind、0〜1）
+  let back = false, behind = 0, fade = null;
 
   // ---- タコメーター ----
   const red = c.redFrom / c.rpmMax;
@@ -251,6 +253,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     }
     drawG(now);
     drawCar();
+    fade?.(dt);
     dials?.move(dt, still.matches);
     if (page === 'car' && !still.matches) car.move(dt, kmh);
     if (page === 'tires') drawTires();
@@ -456,7 +459,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
   center.append(...dots);
   let page = 'info', wide = 0;
   const showBand = (m) => { band.style.opacity = Math.max(0, m * 2 - 1); band.style.display = m > 0.5 ? '' : 'none'; };
-  const mapOn = () => wide > 0 || (page === 'map' && !design);
+  const mapOn = () => wide > 0 || (design ? back || behind > 0 : page === 'map');
   const showing = () => {
     svg.dataset.page = wide ? 'map' : design ? 'dials' : page;
     svg.classList.toggle('green', wide > 0.5); // 地図を広げている間は、赤い線と光を緑にする
@@ -486,6 +489,11 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     svg.append(dials.node);
     const DESIGN = 'zrv-design';
     try { design = localStorage.getItem(DESIGN) === 'dials' ? 1 : 0; } catch { /* 毎回、標準から始まる */ }
+    const BACK = 'zrv-dials-map';
+    try { back = localStorage.getItem(BACK) === 'on'; } catch { /* 毎回、出さない状態から */ }
+    if (design && back) behind = 1;
+    const wideHint = S('text', { x: 500, y: 230, class: 'small mid hint wide-hint' }, '接続すると地図を表示');
+    svg.append(wideHint);
     // 2つのデザインの出し分け。o: 横にずらした量（-1〜1、右が正）
     const arrange = (o = 0) => {
       const m = wide, there = -Math.sign(o);
@@ -504,30 +512,56 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       dials.node.style.opacity = m ? Math.max(0, 1 - m * 1.6) : '';
       if (m === 1) dials.node.style.display = 'none';
       map.box.style.transform = o && !m ? `translateX(${(o * away * k).toFixed(1)}px)` : '';
+      if (behind) { // 背景の地図は動かさず、円のデザインから離れるほど薄くする
+        map.box.style.transform = '';
+        map.box.style.opacity = Math.max(m, behind * (1 - Math.min(1, Math.abs(o) * 1.5)));
+      } else map.box.style.opacity = m || '';
+      wideHint.style.opacity = Math.max(m, behind);
     };
     const swap = () => {
       design = design ? 0 : 1;
+      behind = 0; // 円のデザインに来たときは、fade が背景の地図を出す
       try { localStorage.setItem(DESIGN, design ? 'dials' : 'standard'); } catch { /* 今回だけ使う */ }
+      dials.over(0);
+      place();
       arrange();
       showing();
       map.change(mapOn(), false);
     };
+    fade = (dt) => {
+      const goal = design && back ? 1 : 0;
+      if (behind === goal) return;
+      const was = behind, next = behind + (goal - behind) * (1 - Math.exp(-dt / 90));
+      behind = still.matches || Math.abs(goal - next) < 0.004 ? goal : next;
+      dials.over(behind);
+      if (!was || !behind) { place(); map.change(mapOn(), false); }
+      arrange();
+    };
+    // 円のデザインで、円のないところをタップすると、背景の地図を出す・消す
+    svg.parentElement.addEventListener('click', (e) => {
+      if (!design || wide) return;
+      const r = svg.getBoundingClientRect(), k = Math.min(r.width / 1000, r.height / 480);
+      if (onDial((e.clientX - r.left - r.width / 2) / k + 500, (e.clientY - r.top - r.height / 2) / k + 240, behind)) return;
+      back = !back;
+      try { localStorage.setItem(BACK, back ? 'on' : 'off'); } catch { /* 今回だけ使う */ }
+      if (back) map.change(true, true);
+    });
     // 地図はSVGの中に置けないので、中央下の枠か、画面全体に合わせて下に敷く
     map.box.addEventListener('click', (e) => {
+      if (design && !wide) return; // 背景の地図。タップは、上の処理に任せる
       if (!wide) turnPage(e);
       else if (wide === 1 && onBand(map.box, e.clientX, e.clientY)) go(0); // 下の帯のタップでも、メーターへ戻る
     });
-    const wideHint = S('text', { x: 500, y: 230, class: 'small mid hint wide-hint' }, '接続すると地図を表示');
-    svg.append(wideHint);
     const place = () => {
-      map.box.classList.toggle('wide', wide > 0);
+      map.box.classList.toggle('wide', wide > 0 || behind > 0);
+      map.box.classList.toggle('behind', behind > 0 && wide < 0.5); // 地図の操作のボタンは、全面地図に広げたときだけ出す
       const w = svg.clientWidth, h = svg.clientHeight, k = Math.min(w / 1000, h / 480);
       if (k) dials.fit((480 - h / k) / 2);
       const css = { left: (w - 1000 * k) / 2 + 352 * k, top: (h - 480 * k) / 2 + 322 * k, width: 296 * k, height: 144 * k };
-      if (wide) {
+      if (wide || behind) {
         // 画面いっぱいに広げるのはcssに任せる。iPhoneでは、回した直後の innerWidth などが前の向きのままのことがある
         for (const name of Object.keys(css)) css[name] = null;
-        map.box.style.setProperty('--band', `${map.box.getBoundingClientRect().bottom - svg.getBoundingClientRect().top - (h - 480 * k) / 2 - BAND * k}px`);
+        map.box.style.setProperty('--band', `${(map.box.getBoundingClientRect().bottom - svg.getBoundingClientRect().top - (h - 480 * k) / 2 - BAND * k) * (behind ? wide : 1)}px`);
         map.box.style.setProperty('--dome', `${36 * k}px`); // 中央の、速度の盛り上がり
       } else map.box.style.setProperty('--band', '0px');
       for (const [name, v] of Object.entries(css)) map.box.style[name] = v == null ? '' : `${v}px`;
@@ -545,12 +579,13 @@ export function buildCluster(svg, g, lampState, tireState, map) {
       upper.setAttribute('transform', `translate(0 ${100 * m})`);
       showBand(m);
       lower.classList.toggle('covered', m > 0);
-      map.box.style.opacity = m ? m : '';
-      wideHint.style.opacity = m;
-      if (turned) { place(); map.change(mapOn(), false); }
+      if (turned || behind) place();
+      if (turned) map.change(mapOn(), false);
     };
     const go = slide(svg.parentElement, { get: () => wide, set: squeeze, range: () => svg.clientHeight * 0.35, still, store: 'zrv-map-wide', opened: () => map.change(true, true), skip: map.skip,
       side: { set: arrange, done: swap, range: () => svg.clientWidth } });
+    dials.over(behind);
+    place();
     arrange();
     showing();
     map.change(mapOn(), false);

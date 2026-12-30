@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angle, buildDials, clockText, share } from '../js/dials.js';
+import { angle, buildDials, clockText, onDial, share } from '../js/dials.js';
 
 test('針の角度は、左下から右下まで', () => {
   assert.deepEqual([angle(0), angle(0.5), angle(1), angle(1.4), angle(-1)], [-135, 0, 135, 135, -135]);
@@ -54,4 +54,9 @@ test('停車中に接続したときだけ、針が一度振り切れて戻る�
     };
     assert.deepEqual([-54, 0, 67.5, 135].map(pointer), [-135, -58, 39, 135]);
   } finally { performance.now = real; }
+});
+
+test('円のないところかを見分ける。地図を背景にすると、円は小さく端へ寄る', () => {
+  assert.deepEqual([onDial(226, 236, 0), onDial(774, 40, 0), onDial(500, 240, 0), onDial(500, 30, 0)], [true, true, false, false]);
+  assert.deepEqual([onDial(180, 285, 1), onDial(400, 236, 0), onDial(400, 236, 1), onDial(180, 90, 1)], [true, true, false, false]);
 });

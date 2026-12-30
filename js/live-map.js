@@ -146,8 +146,11 @@ export class LiveMap {
 
   // 広げた地図の、下の帯より上に触ったか（指で地図を動かすところ）。それ以外は、画面を切り替えるスワイプに使う
   onMap(e) {
-    return !!this.map && !!this.last && this.box.classList.contains('on') && Number(this.box.style.opacity) === 1 && !onBand(this.box, e.clientX, e.clientY);
+    return !!this.map && !!this.last && !this.#behind() && this.box.classList.contains('on') && Number(this.box.style.opacity) === 1 && !onBand(this.box, e.clientX, e.clientY);
   }
+
+  // 円のデザインの背景に出しているか。このときは、指で動かしたり長押ししたりできない
+  #behind() { return this.box.classList.contains('behind'); }
 
   #band() { return parseFloat(this.box.style.getPropertyValue('--band')) || 0; }
 
@@ -286,7 +289,7 @@ export class LiveMap {
     this.box.addEventListener('pointerdown', (e) => {
       stop();
       held = false;
-      if (!this.map || !e.isPrimary || e.target.closest(CONTROLS)) return;
+      if (!this.map || this.#behind() || !e.isPrimary || e.target.closest(CONTROLS)) return;
       from = [e.clientX, e.clientY];
       timer = setTimeout(() => {
         const r = this.box.getBoundingClientRect(), p = this.map.unproject([from[0] - r.left, from[1] - r.top]);
@@ -392,7 +395,7 @@ export class LiveMap {
     }
     this.say('');
     const wide = this.box.classList.contains('wide');
-    if (this.pan && !wide) { this.pan = null; this.backButton.hidden = true; }
+    if (this.pan && (!wide || this.#behind())) { this.pan = null; this.backButton.hidden = true; }
     const { pan } = this;
     if (pan && !pan.back && !pan.pad && kmh > 5 && now - pan.at > RETURN_MS) this.#back();
     if (pan?.back) {
