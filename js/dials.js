@@ -122,12 +122,18 @@ export function buildDials(S, on, c, evMark, levelIcon) {
 
   // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
   add(S('path', { d: arc(RIGHT, IN + 11, 0, 1), class: 'dials-rim thin' }));
-  for (const [id, side, low] of [['soc', -1, -1], ['fuelLevel', 1, 12]]) {
+  for (const [id, side, low, empty, full] of [['soc', -1, -1, '0', '100'], ['fuelLevel', 1, 12, 'E', 'F']]) {
     const from = side < 0 ? 0 : 1, to = 0.5 + side * 0.02, d = arc(RIGHT, IN, from, to);
     const level = line(d, `dials-level ${id}`);
     add(S('path', { d, class: 'dials-track' }), level);
     for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
-    const mark = levelIcon(id, RIGHT + side * 32, Y, 0.75);
+    // 両端の目盛り。上の端は左右の文字が近いので、少し外へ離す
+    for (const [name, t, place] of [[empty, from, from], [full, to, 0.5 + side * 0.043]]) {
+      spoke(RIGHT, IN + 8, IN - 12, t, 'tick major');
+      const [x, y] = at(RIGHT, IN - 21, place);
+      text(x, y + 4, 'mid dials-mark', name);
+    }
+    const mark = levelIcon(id, RIGHT + side * (IN - 22), Y, 0.45); // 弧のすぐ内側
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
