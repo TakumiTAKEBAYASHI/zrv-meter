@@ -29,6 +29,7 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
+const CAST = 46, CAST_DOWN = 9; // 大きい円が背景に落とす影の、広がりと下へのずれ
 const WORD_GAP = 0.045; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
 const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
 const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
@@ -54,6 +55,7 @@ const DEFS = (S) => {
   gradient('linearGradient', 'dials-boss', across(IN + 11), [[0, '#2a3442'], [0.35, '#131922'], [1, '#050608']]);
   gradient('linearGradient', 'dials-boss-edge', across(IN + 12), [[0, '#b9c7da', 0.9], [0.4, '#4b5766', 0.6], [1, '#10141a', 0.9]]);
   for (const [id, cx] of [['l', LEFT], ['r', RIGHT]]) {
+    gradient('radialGradient', `dials-cast-${id}`, { cx, cy: Y + CAST_DOWN, r: OUT + 13 + CAST }, [[(OUT + 13 - CAST_DOWN) / (OUT + 13 + CAST), '#000000', 0.78], [0.87, '#000000', 0.5], [0.94, '#000000', 0.18], [1, '#000000', 0]]);
     gradient('radialGradient', `dials-drop-${id}`, { cx, cy: Y + 11, r: IN + 48 }, [[0.7, '#000000', 0.85], [0.82, '#000000', 0.45], [1, '#000000', 0]]);
     // ゲージの帯の丸み。帯の真ん中より少し外を明るく、両端を暗く
     for (const [name, r] of [['out', OUT], ['in', IN]]) {
@@ -135,6 +137,11 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
 
   const floor = S('g'), sides = SIDES.map(() => S('g', { class: 'dials-side' })), [leftSide, rightSide] = sides;
   floor.append(S('ellipse', { cx: 500, cy: 452, rx: 330, ry: 53, fill: 'url(#dials-floor)' }), S('rect', { x: 300, y: 451, width: 400, height: 1.6, fill: 'url(#dials-horizon)' }));
+  // 大きい円の外側に落ちる影。円の中は、半透明の円が二重に暗くならないように抜く
+  SIDES.forEach(([cx], i) => {
+    const hoop = (r, y) => `M${cx - r},${y}a${r},${r} 0 1 0 ${r * 2},0a${r},${r} 0 1 0 ${-r * 2},0Z`;
+    sides[i].append(S('path', { d: hoop(OUT + 13 + CAST, Y + CAST_DOWN) + hoop(OUT + 13, Y), 'fill-rule': 'evenodd', class: 'dials-cast', style: `fill:url(#dials-cast-${i ? 'r' : 'l'})` }));
+  });
   // 地図を背景にしたときに、円の下に敷く半透明の黒
   const plates = SIDES.map(([cx], i) => { const n = S('circle', { cx, cy: Y, r: OUT + 13, class: 'dials-plate' }); sides[i].append(n); return n; });
   leftSide.append(left);
