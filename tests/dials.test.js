@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angle, buildDials, share } from '../js/dials.js';
+import { angle, buildDials, clockText, share } from '../js/dials.js';
 
 test('針の角度は、左下から右下まで', () => {
   assert.deepEqual([angle(0), angle(0.5), angle(1), angle(1.4), angle(-1)], [-135, 0, 135, 135, -135]);
+});
+
+test('時刻は24時間で、時の頭に0を付けない', () => {
+  assert.deepEqual([clockText(new Date(2026, 0, 1, 9, 5)), clockText(new Date(2026, 0, 1, 0, 0)), clockText(new Date(2026, 0, 1, 21, 41))], ['9:05', '0:00', '21:41']);
 });
 
 test('システム出力の割合。回生は負、停車中は0、読めなければ出さない', () => {

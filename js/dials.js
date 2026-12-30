@@ -10,6 +10,9 @@ export const angle = (t) => (clamp(t) * 2 - 1) * SWEEP;
 // システム出力（kW）の割合（%）。エンジンと電池の合計。停車中は、発電していても走る力ではないので0
 export const share = (kW, kmh, max) => (kW == null ? null : kmh === 0 ? 0 : clamp((kW / max) * 100, -100, 100));
 
+// 時刻の表記。24時間で、時の頭に0を付けない（9:05）
+export const clockText = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+
 const scale = (p) => (p - CHARGE) / (100 - CHARGE); // 内側の円での、割合（%）の位置
 const at = (cx, r, t) => { const a = (angle(t) * Math.PI) / 180; return [cx + r * Math.sin(a), Y - r * Math.cos(a)]; };
 const arc = (cx, r, from, to) => {
@@ -43,7 +46,7 @@ const DEFS = (S) => {
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数。{ node, move(dt, jump) } を返す
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数。{ node, move(dt, jump), fit(top) } を返す
 export function buildDials(S, on, c, evMark, levelIcon) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
@@ -152,6 +155,14 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
   });
 
+  // ---- 時刻（上の真ん中。iPhoneのステータスバーと同じ書き方） ----
+  const clock = text(500, 38, 'mid dials-clock', '');
+  let minute = null;
+  const tellTime = () => {
+    const m = Math.floor(Date.now() / 60000);
+    if (m !== minute) clock.textContent = clockText(new Date((minute = m) * 60000));
+  };
+
   // 受信の間を補って、なめらかに動かす
   let kmh = null, lostAt = -Infinity, sweep = 0;
   const ease = (draw) => ({ goal: 0, now: NaN, draw });
@@ -180,6 +191,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
   });
   const move = (dt, jump) => {
     if (node.style.display === 'none') return; // 見えていない間は描かない
+    tellTime();
     sweep = jump ? 0 : Math.max(0, sweep - dt);
     for (const h of Object.values(hands)) {
       const goal = sweep && h !== hands.share ? 1 : h.goal;
@@ -189,5 +201,7 @@ export function buildDials(S, on, c, evMark, levelIcon) {
       h.draw(h.now);
     }
   };
-  return { node, move };
+  // 画面の上端に時刻を合わせる。top: 上端のy（縦に余りがあると負になる）
+  const fit = (top) => clock.setAttribute('y', (top + 38).toFixed(1));
+  return { node, move, fit };
 }

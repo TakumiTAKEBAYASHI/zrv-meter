@@ -522,6 +522,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     const place = () => {
       map.box.classList.toggle('wide', wide > 0);
       const w = svg.clientWidth, h = svg.clientHeight, k = Math.min(w / 1000, h / 480);
+      if (k) dials.fit((480 - h / k) / 2);
       const css = { left: (w - 1000 * k) / 2 + 352 * k, top: (h - 480 * k) / 2 + 322 * k, width: 296 * k, height: 144 * k };
       if (wide) {
         // 画面いっぱいに広げるのはcssに任せる。iPhoneでは、回した直後の innerWidth などが前の向きのままのことがある
