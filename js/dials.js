@@ -1,7 +1,7 @@
 // 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 外側が車速、内側が電池と燃料
 import { RANGE_NAMES } from './pids.js';
 
-const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 126, SWEEP = 135; // HUB: 針の根元。真上から左右に135度ずつ
+const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 135; // HUB: 針が消えきるところ。真上から左右に135度ずつ
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -33,6 +33,7 @@ const DEFS = (S) => {
   }
   gradient('linearGradient', 'dials-metal', { x1: 0, x2: 0, y1: Y - OUT - 12, y2: Y + OUT * 0.75 }, [[0, '#ffffff'], [0.3, '#8d9bad'], [0.62, '#4b5766'], [1, '#4b5766', 0]]);
   gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
+  gradient('linearGradient', 'dials-hand', { x1: 0, x2: 0, y1: Y - OUT, y2: Y - HUB }, [[0, '#ffe629'], [0.4, '#ffe629'], [0.7, '#ffe629', 0.45], [1, '#ffe629', 0]]);
   gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
   gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
   // 内側の円の文字を載せる線。純正メーターと同じく、弧の両端で向かい合い、文字の上が円の中心を向く
@@ -74,10 +75,10 @@ export function buildDials(S, on, c, evMark, levelIcon) {
       const t = i / marks, [x, y] = at(cx, OUT - far(name), t);
       return { t, n: text(x, y + 9, `mid dials-num${t >= red ? ' hot' : ''}${name > 99 ? ' long' : ''}`, name), lit: null };
     });
-    // 針。光は、太さの違う薄い形を重ねる
+    // 針。同じ細さのまま、内側の円に近づくと消えていく。光は、太さの違う薄い形を重ねる
     const needle = S('g');
-    const blade = (wide, tip, cls) => S('path', { d: `M${cx - wide},${Y - HUB}L${cx - tip},${Y - OUT + 3}H${cx + tip}L${cx + wide},${Y - HUB}Z`, class: cls });
-    needle.append(...[14, 12, 10, 8, 6].map((w) => blade(w, w * 0.45, 'dials-halo')), blade(4, 1.6, 'dials-needle'));
+    const blade = (wide, cls) => S('path', { d: `M${cx - wide},${Y - HUB}V${Y - OUT + 3}H${cx + wide}V${Y - HUB}Z`, class: cls });
+    needle.append(...[6.5, 5.5, 4.5, 3.6, 2.7].map((w) => blade(w, 'dials-halo')), blade(1.7, 'dials-needle'));
     add(needle);
     return (t) => {
       length(base, t);
@@ -141,21 +142,14 @@ export function buildDials(S, on, c, evMark, levelIcon) {
     });
   }
 
-  // ---- 中央: EVマークとシフトレンジ ----
+  // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
   const ev = evMark();
-  ev.setAttribute('transform', 'translate(461 92) scale(.075)');
-  const range = S('g', { class: 'range', role: 'img' });
-  const mark = S('rect', { y: 208, width: 30, height: 36, rx: 6, class: 'range-now' });
-  const letters = RANGE_NAMES.map((n, i) => S('text', { x: 452 + i * 32, y: 236, class: 'mid' }, n));
-  range.append(mark, ...letters);
-  range.style.display = 'none';
-  add(ev, range);
+  ev.setAttribute('transform', `translate(${LEFT - 30} ${Y + 53}) scale(.06)`);
+  add(ev);
+  const range = text(RIGHT, Y + 131, 'mid dials-range', null, { role: 'img' });
   on('shiftRange', (_, raw) => {
-    range.style.display = raw == null ? 'none' : '';
+    range.textContent = RANGE_NAMES[raw] ?? '';
     range.setAttribute('aria-label', `シフトレンジ ${RANGE_NAMES[raw] ?? '不明'}`);
-    mark.style.display = RANGE_NAMES[raw] ? '' : 'none';
-    if (RANGE_NAMES[raw]) mark.setAttribute('x', 437 + raw * 32);
-    letters.forEach((n, i) => n.classList.toggle('now', i === raw));
   });
 
   // 受信の間を補って、なめらかに動かす
