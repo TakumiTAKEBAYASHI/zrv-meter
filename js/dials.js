@@ -197,7 +197,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       const [x, y] = at(RIGHT, IN - 19, t);
       text(x, y + 4, 'mid dials-mark', name);
     }
-    const mark = levelIcon(id, ...at(RIGHT, IN - 22, (from + to) / 2), 0.45); // 弧の真ん中の、すぐ内側
+    const mark = levelIcon(id, RIGHT + side * (IN - 22), Y, 0.45); // 弧のすぐ内側。航続可能距離と一列に並べる
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
@@ -207,6 +207,16 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   }
 
   tube(RIGHT, IN, 'in');
+
+  // ---- 航続可能距離（右の円の真ん中）。矢印の先は、燃料の弧の給油機の絵 ----
+  const reach = S('g', { role: 'img' }), reachText = S('text', { x: RIGHT + 26, y: Y + 9, class: 'end dials-reach' }), reachKm = S('tspan', {}, '--');
+  reachText.append(reachKm, S('tspan', { dx: 3, class: 'dials-reach-unit' }, 'km'));
+  reach.append(reachText, ...[33, 42].map((x) => S('path', { d: `M${RIGHT + x},${Y - 5}l8,5l-8,5Z`, class: 'dials-reach-arrow' })));
+  add(reach);
+  on('reach', (_, raw) => {
+    reachKm.textContent = raw ?? '--';
+    reach.setAttribute('aria-label', `航続可能距離 ${raw ?? '不明'}${raw == null ? '' : 'km'}`);
+  });
 
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
   const ev = evMark();

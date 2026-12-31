@@ -188,6 +188,9 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-num.lit { fill: #fff; }
 #cluster-svg .dials-num.hot { fill: #d4564b; }
 #cluster-svg .dials-num.hot.lit { fill: #ff8a7e; }
+#cluster-svg .dials-reach { font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#cluster-svg .dials-reach-unit { font-size: 12px; fill: var(--ink2); }
+.dials-reach-arrow { fill: #27b4ff; }
 #cluster-svg .dials-mark { fill: #e9edf2; font-size: 12px; font-weight: 600; }
 /* 地図を背景にしたとき。円の下に半透明の黒を敷き、暗い文字を明るくして読めるようにする */
 .dials-plate { fill: #050506; fill-opacity: .68; }

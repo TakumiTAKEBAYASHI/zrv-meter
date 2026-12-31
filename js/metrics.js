@@ -1,6 +1,6 @@
 // 画面に出せる項目。v(pid) は新しい値、なければ null を返す。
 import { config } from './config.js';
-import { BRAKE, LIGHT, ODO, RANGE, RANGE_NAMES } from './pids.js';
+import { BRAKE, LIGHT, ODO, RANGE, RANGE_NAMES, REACH } from './pids.js';
 
 const LHV_KJ_PER_G = 43.5; // ガソリンの発熱量
 const FUEL_G_PER_L = 745;
@@ -61,6 +61,7 @@ export const METRICS = {
   },
   shiftRange: single(RANGE, 'シフトレンジ', ''), // 0〜3 = P R N D（pids.js の RANGE_NAMES）
   odometer: single(ODO, '総走行距離', 'km'),
+  reach: single(REACH, '航続可能距離', 'km'),
   soc: single(0x5b, 'HVバッテリー', '%'),
   coolant: single(0x05, '水温', '°C'),
   hvVoltage: { label: 'HV電圧', unit: 'V', digits: 0, pids: () => [0x9a], value: (v) => v(0x9a)?.volts ?? null },

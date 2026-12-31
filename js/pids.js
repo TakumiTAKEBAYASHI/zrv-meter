@@ -62,3 +62,7 @@ export const LIGHT_AT = { ecu: '60', did: '7020', byte: 19, bit: 0x04 };
 // 同じ実車で、日をおいて増えることと、エンジンのコンピューター（10）の 2660 の値と一致することを確認した
 export const ODO = 0x607022;
 export const ODO_AT = { ecu: '60', did: '7022', byte: 6 };
+// 航続可能距離（km）。同じコンピューターの 702A の、14番目から2バイト。同じ応答にある燃費（8番目から、0.1km/L）と
+// 計算用の燃料残量（12番目から、0.1L）の積に、給油の前（256km）と後（609km）の実車の記録で一致することを確認した
+export const REACH = 0x60702a;
+export const REACH_AT = { ecu: '60', did: '702A', byte: 14 };

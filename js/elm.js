@@ -1,5 +1,5 @@
 // ELM327との会話と、CAN応答の組み立て
-import { BRAKE, BRAKE_AT, LIGHT, LIGHT_AT, ODO, ODO_AT, PIDS, RANGE, RANGE_AT, hex2 } from './pids.js';
+import { BRAKE, BRAKE_AT, LIGHT, LIGHT_AT, ODO, ODO_AT, PIDS, RANGE, RANGE_AT, REACH, REACH_AT, hex2 } from './pids.js';
 import { ALLOWED_DIDS } from './shift-probe.js';
 import { LAMP_DIDS } from './lamp-probe.js';
 
@@ -275,13 +275,22 @@ export class Obd {
     return km && km < 1e6 ? km : null; // 0 や FFFFFF は、値が入っていない
   }
 
-  // シフトレンジ・ブレーキ・ライト・総走行距離を読める車なら、対応項目に加える
+  // 航続可能距離（km）。車のメーターが計算した値。読めなければ null
+  async readReach() {
+    const b = await this.readDid(REACH_AT.ecu, REACH_AT.did);
+    if (!b || b.length < REACH_AT.byte + 2) return null;
+    const km = b[REACH_AT.byte] * 256 + b[REACH_AT.byte + 1];
+    return km < 3000 ? km : null; // FFFF などは、値が入っていない
+  }
+
+  // シフトレンジ・ブレーキ・ライト・総走行距離・航続可能距離を読める車なら、対応項目に加える
   async findRange() {
     for (let i = 0; i < 2; i++) {
       if (await this.readRange().catch(() => null) == null) continue;
       this.supported.add(RANGE).add(BRAKE);
       if (await this.readLight().catch(() => null) != null) this.supported.add(LIGHT);
       if (await this.readOdo().catch(() => null) != null) this.supported.add(ODO);
+      if (await this.readReach().catch(() => null) != null) this.supported.add(REACH);
       return;
     }
   }

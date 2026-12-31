@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ElmSession, Obd } from '../js/elm.js';
 import { DemoTransport } from '../js/demo.js';
 import { METRICS, lampsFrom } from '../js/metrics.js';
-import { BRAKE, LIGHT, ODO, RANGE } from '../js/pids.js';
+import { BRAKE, LIGHT, ODO, RANGE, REACH } from '../js/pids.js';
 import { Playback } from '../js/playback.js';
 import { Poller } from '../js/poller.js';
 import { Recorder } from '../js/recorder.js';
@@ -149,4 +149,30 @@ test('総走行距離は約20秒ごとに読み、途切れても数分は出し
   assert.equal(METRICS.odometer.value((p) => poller.get(p), obd.supported), 12345);
   c.mock.timers.tick(100000);
   assert.equal(poller.get(ODO), null);
+});
+
+test('航続可能距離を、実車の応答から読み取る', async () => {
+  let reply;
+  const t = { write: async (c) => t.onData(`${c.startsWith('AT') ? 'OK' : reply}\r\r>`) };
+  const obd = new Obd(new ElmSession(t));
+  for (const [hex, km] of [['00A2008B009E0100', 256], ['009A008C018B0261', 609], ['009A008C00000000', 0], ['FFFFFFFFFFFFFFFF', null]]) {
+    reply = frames(`3FC0000000000000${hex}${'00'.repeat(37)}`, '702A', '60');
+    assert.equal(await obd.readReach(), km);
+  }
+  reply = frames('3FC0000000000000', '702A', '60');
+  assert.equal(await obd.readReach(), null);
+});
+
+test('航続可能距離と総走行距離は、どちらも約20秒ごとに読む', async (c) => {
+  const { obd } = await demo();
+  assert.ok(obd.supported.has(REACH));
+  c.mock.timers.enable({ apis: ['Date'], now: 7e12 });
+  const poller = new Poller(obd, [...PIDS_USED, RANGE, ODO, REACH]);
+  const reads = { odo: 0, reach: 0 };
+  obd.readOdo = async () => { reads.odo++; return 12345; };
+  obd.readReach = async () => { reads.reach++; return 559; };
+  for (let i = 0; i < 240; i++) { c.mock.timers.tick(250); await poller.cycle(); }
+  assert.deepEqual(reads, { odo: 3, reach: 3 });
+  assert.equal(METRICS.reach.value((p) => poller.get(p), obd.supported), 559);
+  assert.ok(poller.get(RANGE) != null);
 });
