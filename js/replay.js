@@ -6,6 +6,9 @@ import { Playback, parseLog } from './playback.js';
 import { MapView } from './map.js';
 import { GraphView } from './graph.js';
 import { shareFile } from './share.js';
+import { watchInset } from './inset.js';
+
+watchInset();
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });

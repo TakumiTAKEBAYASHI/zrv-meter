@@ -19,6 +19,7 @@ import { LAMP_STEPS, LampProbe } from './lamp-probe.js';
 import { Voice } from './voice.js';
 import { ROUTE_CREDIT, RouteGuide, fetchRoute, minutesText } from './route.js';
 import { capture } from './capture.js';
+import { inset, watchInset } from './inset.js';
 import { Destination } from './destination.js';
 import { Follower } from './follow.js';
 import { LiveMap } from './live-map.js';
@@ -309,6 +310,7 @@ async function scan() {
 }
 let scanResult = [];
 
+watchInset();
 const stamp = () => {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -317,6 +319,7 @@ const stamp = () => {
 const resultText = () => [
   `ZR-V Meter 診断結果 ${stamp()}${isDemo ? '（デモ）' : ''}`,
   poller ? `更新: 毎秒${poller.rate.toFixed(1)}回` : '',
+  `画面: ${innerWidth}×${innerHeight}（端末 ${screen.width}×${screen.height}、左右の余白 ${inset.left}・${inset.right}${inset.done ? '、ブラウザーが確保' : ''}）`,
   $('info').textContent, sensor.info(), ...scanResult, probeReport, micReport, '', logText(),
 ].join('\n');
 
