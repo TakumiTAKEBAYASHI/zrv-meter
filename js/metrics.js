@@ -1,6 +1,7 @@
 // 画面に出せる項目。v(pid) は新しい値、なければ null を返す。
 import { config } from './config.js';
-import { BRAKE, LIGHT, ODO, RANGE, RANGE_NAMES, REACH } from './pids.js';
+import { BRAKE, LIGHT, ODO, RANGE, RANGE_NAMES, REACH, TRIP } from './pids.js';
+import { fuelPids } from './trip.js';
 
 const LHV_KJ_PER_G = 43.5; // ガソリンの発熱量
 const FUEL_G_PER_L = 745;
@@ -43,6 +44,12 @@ const enginePids = (s) => {
 };
 const single = (pid, label, unit, digits = 0) => ({ label, unit, digits, pids: () => [pid], value: (v) => v(pid) });
 
+const trip = (key, label, unit, digits) => ({
+  label, unit, digits,
+  pids: (s) => (key === 'ev' ? [0x0c, 0x0d] : fuelPids(s).length ? [0x0c, 0x0d, ...fuelPids(s)] : []),
+  value: (v, s) => (key !== 'ev' && !fuelPids(s).length ? null : v(TRIP)?.[key] ?? null),
+});
+
 export const METRICS = {
   speed: single(0x0d, '速度', 'km/h'),
   rpm: single(0x0c, 'エンジン回転数', 'rpm'),
@@ -62,6 +69,10 @@ export const METRICS = {
   shiftRange: single(RANGE, 'シフトレンジ', ''), // 0〜3 = P R N D（pids.js の RANGE_NAMES）
   odometer: single(ODO, '総走行距離', 'km'),
   reach: single(REACH, '航続可能距離', 'km'),
+  // 今回の走行の値。エンジンだけの燃費は、エンジンが動いている間に走った距離 ÷ 使った燃料
+  systemEconomy: trip('system', 'システム燃費', 'km/L', 1),
+  engineEconomy: trip('engine', 'エンジン燃費', 'km/L', 1),
+  evShare: trip('ev', 'EV比率', '%', 0),
   soc: single(0x5b, 'HVバッテリー', '%'),
   coolant: single(0x05, '水温', '°C'),
   hvVoltage: { label: 'HV電圧', unit: 'V', digits: 0, pids: () => [0x9a], value: (v) => v(0x9a)?.volts ?? null },

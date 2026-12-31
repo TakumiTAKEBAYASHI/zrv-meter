@@ -218,6 +218,23 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     reach.setAttribute('aria-label', `航続可能距離 ${raw ?? '不明'}${raw == null ? '' : 'km'}`);
   });
 
+  // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の下にシステム燃費とEV比率 ----
+  const fact = (id, x, y, label, unit) => {
+    const box = S('g', { role: 'img' }), n = S('text', { x, y, class: 'mid dials-fact' }), value = S('tspan', {}, '--');
+    n.append(value, S('tspan', { dx: 2, class: 'dials-reach-unit' }, unit));
+    box.append(n, S('text', { x, y: y + 14, class: 'mid dials-fact-name' }, label));
+    add(box);
+    on(id, (d, raw) => {
+      value.textContent = d.text;
+      box.setAttribute('aria-label', `${label} ${raw == null ? '不明' : `${d.text}${unit}`}`);
+    });
+  };
+  fact('engineEconomy', RIGHT, Y + 38, 'エンジン燃費', 'km/L');
+  into = leftSide;
+  fact('systemEconomy', LEFT - 38, Y + 121, 'システム燃費', 'km/L');
+  fact('evShare', LEFT + 40, Y + 121, 'EV比率', '%');
+  into = rightSide;
+
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
   const ev = evMark();
   ev.setAttribute('transform', `translate(${LEFT - 30} ${Y + 53}) scale(.06)`);

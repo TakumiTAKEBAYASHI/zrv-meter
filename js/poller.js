@@ -1,5 +1,5 @@
 // 表示に必要な項目だけを繰り返し読む。変化の速い項目は毎回、遅い項目は順番に
-import { BRAKE, LIGHT, ODO, PIDS, RANGE, REACH } from './pids.js';
+import { BRAKE, LIGHT, ODO, PIDS, RANGE, REACH, TRIP } from './pids.js';
 
 const FAST = new Set([0x0c, 0x0d, 0x9a, 0x62, 0x5e, 0x10, 0x66, 0x34, 0x43, 0x49]);
 const FAST_TTL = 3000;
@@ -21,7 +21,9 @@ export function median(numbers) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Poller {
-  constructor(obd, pids) {
+  // trip: 今回の走行の燃費を数えるもの（js/trip.js）。なくてもよい
+  constructor(obd, pids, trip = null) {
+    this.trip = trip;
     this.obd = obd;
     const usable = [...new Set(pids)].filter((p) => obd.supported.has(p) && PIDS[p]);
     this.fast = usable.filter((p) => FAST.has(p));
@@ -43,6 +45,7 @@ export class Poller {
   }
 
   get(pid, now = Date.now()) {
+    if (pid === TRIP) return this.trip?.result ?? null;
     const s = this.values.get(pid);
     if (!s || now - s.at >= ttl(pid)) return null;
     return STEADY_MS.has(pid) ? median(this.history.get(pid).map((h) => h[1])) : s.value;
@@ -69,6 +72,7 @@ export class Poller {
     const got = await this.obd.read(ask);
     const at = Date.now();
     for (const [pid, bytes] of got) this.#store(pid, PIDS[pid].decode(bytes), at);
+    if (got.has(0x0d)) this.trip?.tick((pid) => this.get(pid, at), this.obd.supported, at);
     this.misses = got.size ? 0 : this.misses + 1;
     if (got.size) await this.#readRange(at);
     const hz = 1000 / Math.max(1, Date.now() - began);

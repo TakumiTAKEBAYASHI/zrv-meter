@@ -1,6 +1,8 @@
 // 記録した1回分の走行から、指定した時刻の値・G・位置を取り出す
 import { STEADY_MS, median, ttl } from './poller.js';
+import { TRIP } from './pids.js';
 import { fuse } from './track.js';
+import { Trip, fuelPids } from './trip.js';
 
 const LOST_MS = 10000; // これより長くGPSが途切れたら、間を直線でつながない
 const BAD_M = 100; // 誤差がこれより大きい位置は使わない
@@ -50,6 +52,16 @@ export class Playback {
     this.fused = fused?.places.length ? fused.places : null;
     this.gyro = !!fused?.gyro;
     this.correct(true);
+    this.trip = this.#trip();
+  }
+
+  // 記録の始めから数えた燃費とEV比率。[時刻, 結果] の列
+  #trip() {
+    const trip = new Trip(), times = new Set([0x0c, 0x0d, ...fuelPids(this.supported)].flatMap((p) => (this.pids.get(p) ?? []).map((r) => r[0])));
+    return [...times].sort((a, b) => a - b).map((t) => {
+      trip.tick((pid) => this.value(pid, t), this.supported, t);
+      return [t, trip.result];
+    });
   }
 
   // 補正後の位置を使うか、測位のままを使うか
@@ -63,6 +75,7 @@ export class Playback {
   }
 
   value(pid, t) {
+    if (pid === TRIP) return this.trip[before(this.trip, t)]?.[1] ?? null;
     const list = this.pids.get(pid) ?? [];
     const last = before(list, t);
     const r = list[last];

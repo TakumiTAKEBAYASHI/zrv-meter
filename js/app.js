@@ -6,6 +6,7 @@ import { BleTransport } from './ble.js';
 import { DemoGps, DemoTransport, demoG, demoLamps, demoTires } from './demo.js';
 import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
+import { Trip } from './trip.js';
 import { buildCluster } from './cluster.js';
 import { Weather } from './weather.js';
 import { LogStore, Recorder } from './recorder.js';
@@ -141,6 +142,7 @@ function draw() {
 }
 
 // ---- 接続 ----
+let trip = null; // 今回の走行の燃費。つなぎ直しても続きから数える
 let transport = null, obd = null, poller = null, loop = null;
 let isDemo = false, busy = false, wanted = false, wakeLock = null;
 
@@ -186,7 +188,7 @@ async function startSession(t) {
   await next.findRange();
   check();
   obd = next;
-  poller = new Poller(obd, pids);
+  poller = new Poller(obd, pids, trip);
   const missing = [...new Set(updates.map((u) => u.id))].filter((id) => {
     const need = METRICS[id].pids(obd.supported);
     return !need.length || need.some((p) => !obd.supported.has(p));
@@ -213,6 +215,9 @@ async function connect(next, demo) {
   if (busy) return;
   busy = true;
   isDemo = demo;
+  let kept = null;
+  try { kept = demo ? null : localStorage; } catch { /* 保存せずに数える */ }
+  trip = new Trip(kept);
   $('message').textContent = '';
   try {
     transport = next;
@@ -271,6 +276,7 @@ function disconnect() {
   wanted = false;
   busy = false;
   poller?.stop();
+  trip?.save();
   transport?.close();
   poller = null;
   transport = null;
@@ -604,7 +610,7 @@ $('record').onclick = () => {
   startRecording();
 };
 showRecord();
-for (const type of ['pagehide', 'visibilitychange']) window.addEventListener(type, () => { if (document.hidden || type === 'pagehide') recorder.flush(); }, true);
+for (const type of ['pagehide', 'visibilitychange']) window.addEventListener(type, () => { if (document.hidden || type === 'pagehide') { recorder.flush(); if (poller) trip?.save(); } }, true);
 
 async function copy() {
   const text = resultText();

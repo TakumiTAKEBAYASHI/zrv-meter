@@ -66,3 +66,5 @@ export const ODO_AT = { ecu: '60', did: '7022', byte: 6 };
 // 計算用の燃料残量（12番目から、0.1L）の積に、給油の前（256km）と後（609km）の実車の記録で一致することを確認した
 export const REACH = 0x60702a;
 export const REACH_AT = { ecu: '60', did: '702A', byte: 14 };
+// 今回の走行の燃費とEV比率（js/trip.js）。車から読む項目ではなく、アプリが計算した結果に付ける番号
+export const TRIP = 0x1000001;
