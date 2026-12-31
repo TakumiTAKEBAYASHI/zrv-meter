@@ -28,6 +28,7 @@ const RETURN_MS = 15000; // 指で動かした地図を、走行中に自車へ�
 const ZOOM = [5, 19]; // 指で変えられる縮尺の範囲
 const SIGNAL_M = 3000, REFILL_M = 1000; // 地図に渡す信号の範囲と、入れ直すまでの移動
 const NAMED = new Set(['round', 'back', 'goal']); // 矢印だけでは伝わらないので、言葉も添える曲がり方
+const SWAP_MS = 4000; // 目的地までの距離と時間を入れ替える間隔
 const CONTROLS = 'button, .live-map-road, .live-map-ask'; // ここから始めた動きでは、地図を動かさない
 const PITCH = 52; // 3Dのときの傾き（度）
 const wrap = (d) => ((d + 540) % 360) - 180;
@@ -49,8 +50,8 @@ export class LiveMap {
     this.signals = signals;
     box.innerHTML = `<div class="live-map-canvas"></div><div class="live-map-haze"></div>
       <svg class="live-map-pin" viewBox="-12 -30 24 32"><path d="M0,0C-3,-8 -10,-12 -10,-19A10,10 0 1 1 10,-19C10,-12 3,-8 0,0Z"/><circle cy="-19" r="4"/></svg>
-      <p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b></b><span></span></p>
-      <div class="live-map-turn" role="status"><div class="live-map-lanes" role="img"></div><svg class="live-map-arrow" viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div>
+      <div class="live-map-guide"><p class="live-map-dest"><svg viewBox="-10 -10 20 20"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg><b><i></i><i></i></b><span></span></p>
+      <div class="live-map-turn" role="status"><div class="live-map-lanes" role="img"></div><svg class="live-map-arrow" viewBox="-13 -13 26 26"><path/></svg><p><b></b><span></span><i></i></p></div></div>
       <i class="live-map-grip"></i>
       <div class="live-map-zoom"><button aria-label="地図を縮小" data-step="-1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7"/></svg></button><button aria-label="地図を拡大" data-step="1"><svg viewBox="-12 -12 24 24"><path d="M-7,0H7M0,-7V7"/></svg></button></div>
       <button class="live-map-back" hidden><svg viewBox="-12 -12 24 24"><path d="M0,-9L7,8L0,4L-7,8Z"/></svg>現在地</button>
@@ -69,6 +70,7 @@ export class LiveMap {
     this.needle = box.querySelector('.live-map-north g');
     this.button = box.querySelector('.live-map-north');
     this.pin = box.querySelector('.live-map-pin');
+    this.guide = box.querySelector('.live-map-guide'); // 上に目的地、下に次の曲がり角
     this.chip = box.querySelector('.live-map-dest');
     this.road = new RoadPanel(box.querySelector('.live-map-road'));
     this.dest = null;
@@ -235,7 +237,7 @@ export class LiveMap {
   #whole(at, bottom) {
     const { clientWidth: w, clientHeight: h } = this.box, card = this.box.querySelector('.live-map-ask'), r = card.getBoundingClientRect();
     const right = r.width ? w - (r.left - this.box.getBoundingClientRect().left) + 26 : 30;
-    const pad = { left: 82, right, top: this.turn.style.display === 'none' ? 62 : Math.max(96, this.turn.offsetHeight + 22), bottom: bottom + 44 };
+    const pad = { left: 82, right, top: Math.max(62, this.guide.offsetHeight + 22), bottom: bottom + 44 };
     return { pad, ...fit(scene(at, this.picks), w - pad.left - pad.right, h - pad.top - pad.bottom, [ZOOM[0], 16]) };
   }
 
@@ -314,15 +316,22 @@ export class LiveMap {
     this.map?.getSource('route')?.setData(line(points));
   }
 
-  #drawDest(at, left, note) {
+  // 目的地までの距離と時間（交互に出す）、名前。ルートがないときは、直線距離と向きの矢印
+  #drawDest(at, left, note, now) {
     const { dest } = this;
-    this.chip.style.display = dest ? '' : 'none';
+    this.guide.style.display = dest ? '' : 'none';
     if (!dest) return;
     const { m, deg } = toward(at, dest);
-    const text = m < 40 ? '到着' : left ? `${distanceText(left.m)}${left.time ? `・${left.time}` : ''}` : `直線${distanceText(m)}`;
+    const there = m < 40, time = (!there && left?.time) || '';
+    const texts = [there ? '到着' : left ? distanceText(left.m) : `直線${distanceText(m)}`, time];
     const name = note || (left?.off ? 'ルートから外れています' : dest.name);
-    if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
-    if (this.chip.children[2].textContent !== name) this.chip.children[2].textContent = name;
+    const [, far, label] = this.chip.children, turn = time ? Math.floor(now / SWAP_MS) % 2 : 0;
+    [...far.children].forEach((n, i) => {
+      if (n.textContent !== texts[i]) n.textContent = texts[i];
+      n.classList.toggle('on', i === turn);
+    });
+    if (label.textContent !== name) label.textContent = name;
+    this.chip.classList.toggle('straight', !left && !there);
     this.chip.firstChild.firstChild.setAttribute('transform', `rotate(${deg - this.bearing})`);
   }
 
@@ -399,7 +408,7 @@ export class LiveMap {
     this.drawnAt = now;
     this.here.style.display = at && this.map ? '' : 'none';
     if (!at || !this.map) this.#drawTurn(null);
-    if (!at || !this.map) this.chip.style.display = this.pin.style.display = 'none';
+    if (!at || !this.map) this.guide.style.display = this.pin.style.display = 'none';
     if (!at) { this.say(note || 'GPS待ち…'); return; }
     if (!this.last || now - this.sunAt > SUN_MS) this.#recolor(at, now);
     this.last = at;
@@ -445,7 +454,7 @@ export class LiveMap {
     const pad = (free && this.pan.pad) || { top, bottom, left: 0, right: 0 }, ease = this.pad && this.pan && (this.pan.pad || this.pan.back) ? 1 - Math.exp(-dt / 0.18) : 1;
     this.pad = Object.fromEntries(Object.entries(pad).map(([k, v]) => [k, ease === 1 || Math.abs(v - this.pad[k]) < 0.5 ? v : this.pad[k] + (v - this.pad[k]) * ease]));
     this.#camera(at);
-    this.#drawDest(at, left, routeNote);
+    this.#drawDest(at, left, routeNote, now);
     this.#drawTurn(this.dest ? left?.next : null, kmh);
     this.here.firstChild.setAttribute('transform', `rotate(${(at.heading ?? 0) - this.bearing})`);
     this.here.classList.toggle('lost', at.lost);
