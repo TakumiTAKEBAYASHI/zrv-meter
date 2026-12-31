@@ -203,10 +203,10 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #live-map.behind :is(.live-map-grip, .live-map-zoom, .live-map-back, .live-map-tilt, .live-map-theme, .live-map-north, .live-map-voice, .live-map-talk, .live-map-road, .live-map-ask, .live-map-picks) { display: none !important; }
 /* 地図の操作のボタンがないので、権利の表記を1行で右下の隅に置ける */
 #live-map.behind .live-map-credit { right: max(10px, env(safe-area-inset-right)); max-width: none; white-space: nowrap; }
-#live-map.behind .live-map-turn { left: max(8px, env(safe-area-inset-left)); top: 8px; padding-block: 5px; }
-#live-map.behind .live-map-turn.laned .live-map-arrow { width: 40px; height: 40px; }
+#live-map.behind .live-map-turn { left: max(8px, env(safe-area-inset-left)); top: 8px; padding-block: 4px; }
+#live-map.behind .live-map-turn.laned .live-map-arrow { width: 32px; height: 32px; }
 #live-map.behind .live-map-lanes { margin-bottom: 1px; }
-#live-map.behind .live-map-lanes svg { height: 28px; }
+#live-map.behind .live-map-lanes svg { height: 22px; }
 #live-map.behind .live-map-dest { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; max-width: 28%; }
 #live-map.behind .live-map-dest svg { grid-row: span 2; }
 #live-map.behind .live-map-dest b { white-space: nowrap; }
@@ -307,22 +307,22 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 .wide .live-map-dest svg { width: 20px; height: 20px; }
 .wide .live-map-dest span { display: block; font-size: 14px; }
 .live-map-turn { position: absolute; display: flex; flex-wrap: wrap; align-items: center; color: #fff; }
-.wide .live-map-turn { left: calc(max(8px, env(safe-area-inset-left)) + 56px); top: 10px; gap: 0 12px; box-sizing: border-box; min-width: 172px; max-width: 36%; padding: 7px 16px 8px 12px; border-radius: 8px; background: #006c52; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); transition: background .3s; }
-.wide .live-map-turn.near { background: #00865f; }
+.wide .live-map-turn { left: calc(max(8px, env(safe-area-inset-left)) + 56px); top: 10px; gap: 0 9px; box-sizing: border-box; min-width: 132px; max-width: 30%; padding: 5px 12px 6px 9px; border-radius: 7px; background: #174a86; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); transition: background .3s; }
+.wide .live-map-turn.near { background: #1f66bd; }
 .live-map-turn p { flex: 1; min-width: 0; margin: 0; }
 .live-map-turn path { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linejoin: miter; }
-.live-map-arrow { flex: none; width: 44px; height: 44px; }
-.live-map-turn b { display: block; font-size: 21px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.live-map-arrow { flex: none; width: 34px; height: 34px; }
+.live-map-turn b { display: block; font-size: 16px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .live-map-turn :is(span, i) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
-.live-map-turn span { font-size: 19px; font-weight: 700; line-height: 1.25; }
-.live-map-turn i { font-size: 12px; line-height: 1.3; opacity: .85; }
+.live-map-turn span { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.live-map-turn i { font-size: 11px; line-height: 1.3; opacity: .85; }
 .live-map-turn i:empty { display: none; }
 /* 上の段: 車線ごとの矢印。間に短い区切り */
-.live-map-lanes { display: none; flex: 0 0 100%; margin-bottom: 4px; }
+.live-map-lanes { display: none; flex: none; width: 0; min-width: 100%; margin-bottom: 3px; } /* 幅0から広げ、カードの幅は下の段の文字で決める */
 .laned .live-map-lanes { display: flex; }
-.live-map-lanes svg { flex: 1; min-width: 0; height: 30px; padding-bottom: 2px; }
-.live-map-lanes svg + svg { background: linear-gradient(rgba(255, 255, 255, .55), rgba(255, 255, 255, .55)) left bottom / 1px 7px no-repeat; }
-.live-map-lanes path { stroke: #6fae9c; stroke-width: 2.7; }
+.live-map-lanes svg { flex: 1; min-width: 0; height: 24px; padding-bottom: 2px; }
+.live-map-lanes svg + svg { background: linear-gradient(rgba(255, 255, 255, .55), rgba(255, 255, 255, .55)) left bottom / 1px 6px no-repeat; }
+.live-map-lanes path { stroke: #7fa3cf; stroke-width: 2.7; }
 .live-map-lanes path.on { stroke: #fff; }
 #live-map.behind .live-map-turn.laned i { display: none; } /* 下の円にかからない高さにおさめる */
 .live-map-tilt, .live-map-theme { display: none; position: absolute; left: max(8px, env(safe-area-inset-left)); top: 66px; width: 52px; min-height: 52px; height: 52px; padding: 8px; background: none; }
