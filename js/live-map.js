@@ -319,7 +319,7 @@ export class LiveMap {
     this.chip.style.display = dest ? '' : 'none';
     if (!dest) return;
     const { m, deg } = toward(at, dest);
-    const text = m < 40 ? '到着' : left ? `${distanceText(left.m)}${left.time ? `・約${left.time}` : ''}` : `直線${distanceText(m)}`;
+    const text = m < 40 ? '到着' : left ? `${distanceText(left.m)}${left.time ? `・${left.time}` : ''}` : `直線${distanceText(m)}`;
     const name = note || (left?.off ? 'ルートから外れています' : dest.name);
     if (this.chip.children[1].textContent !== text) this.chip.children[1].textContent = text;
     if (this.chip.children[2].textContent !== name) this.chip.children[2].textContent = name;
