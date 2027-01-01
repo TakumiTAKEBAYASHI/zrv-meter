@@ -192,6 +192,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-reach-unit { font-size: 12px; fill: var(--ink2); }
 .dials-reach-arrow { fill: #27b4ff; }
 #cluster-svg .dials-fact { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#cluster-svg .dials-fact.big { font-size: 25px; }
 #cluster-svg .dials-fact-name { fill: var(--ink2); font-size: 11px; }
 #cluster-svg .over-map .dials-fact-name { fill: #d5dbe3; }
 #cluster-svg .dials-mark { fill: #e9edf2; font-size: 12px; font-weight: 600; }

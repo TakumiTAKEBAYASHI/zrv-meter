@@ -187,6 +187,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
 
   // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
   add(S('path', { d: arc(RIGHT, IN + 11, 0, 1), class: 'dials-rim thin' }));
+  const ROW = Y - 18; // 航続可能距離の行の高さ。電池と給油機の絵も並べる
   for (const [id, side, low, empty, full] of [['soc', -1, -1, '0', '100'], ['fuelLevel', 1, 12, 'E', 'F']]) {
     const from = side < 0 ? 0 : 1, to = 0.5 + side * 0.02, d = arc(RIGHT, IN, from, to);
     const level = line(d, `dials-level ${id}`);
@@ -197,7 +198,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       const [x, y] = at(RIGHT, IN - 19, t);
       text(x, y + 4, 'mid dials-mark', name);
     }
-    const mark = levelIcon(id, RIGHT + side * (IN - 22), Y, 0.45); // 弧のすぐ内側。航続可能距離と一列に並べる
+    const mark = levelIcon(id, RIGHT + side * (IN - 22), ROW, 0.45); // 弧のすぐ内側。航続可能距離と一列に並べる
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
@@ -209,9 +210,9 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   tube(RIGHT, IN, 'in');
 
   // ---- 航続可能距離（右の円の真ん中）。矢印の先は、燃料の弧の給油機の絵 ----
-  const reach = S('g', { role: 'img' }), reachText = S('text', { x: RIGHT + 26, y: Y + 9, class: 'end dials-reach' }), reachKm = S('tspan', {}, '--');
+  const reach = S('g', { role: 'img' }), reachText = S('text', { x: RIGHT + 26, y: ROW + 9, class: 'end dials-reach' }), reachKm = S('tspan', {}, '--');
   reachText.append(reachKm, S('tspan', { dx: 3, class: 'dials-reach-unit' }, 'km'));
-  reach.append(reachText, ...[33, 42].map((x) => S('path', { d: `M${RIGHT + x},${Y - 5}l8,5l-8,5Z`, class: 'dials-reach-arrow' })));
+  reach.append(reachText, ...[33, 42].map((x) => S('path', { d: `M${RIGHT + x},${ROW - 5}l8,5l-8,5Z`, class: 'dials-reach-arrow' })));
   add(reach);
   on('reach', (_, raw) => {
     reachKm.textContent = raw ?? '--';
@@ -219,8 +220,8 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   });
 
   // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の下にシステム燃費とEV比率 ----
-  const fact = (id, x, y, label, unit) => {
-    const box = S('g', { role: 'img' }), n = S('text', { x, y, class: 'mid dials-fact' }), value = S('tspan', {}, '--');
+  const fact = (id, x, y, label, unit, size = '') => {
+    const box = S('g', { role: 'img' }), n = S('text', { x, y, class: `mid dials-fact ${size}` }), value = S('tspan', {}, '--');
     n.append(value, S('tspan', { dx: 2, class: 'dials-reach-unit' }, unit));
     box.append(n, S('text', { x, y: y + 14, class: 'mid dials-fact-name' }, label));
     add(box);
@@ -229,7 +230,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       box.setAttribute('aria-label', `${label} ${raw == null ? '不明' : `${d.text}${unit}`}`);
     });
   };
-  fact('engineEconomy', RIGHT, Y + 38, 'エンジン燃費', 'km/L');
+  fact('engineEconomy', RIGHT, ROW + 40, 'エンジン燃費', 'km/L', 'big');
   into = leftSide;
   fact('systemEconomy', LEFT - 38, Y + 121, 'システム燃費', 'km/L');
   fact('evShare', LEFT + 40, Y + 121, 'EV比率', '%');
