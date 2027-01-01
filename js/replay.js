@@ -1,6 +1,8 @@
 // 記録した走行を、メーターと地図を並べて再生する
 import { METRICS, lampsFrom, toDisplay } from './metrics.js';
 import { buildCluster } from './cluster.js';
+import { showPhoto } from './car.js';
+import { loadPhoto } from './car-photo.js';
 import { LogStore } from './recorder.js';
 import { Playback, parseLog } from './playback.js';
 import { MapView } from './map.js';
@@ -19,6 +21,7 @@ const say = (text) => { $('message').textContent = text; };
 const store = new LogStore();
 let play = null, time = 0, playing = false, rate = 1;
 
+showPhoto(loadPhoto());
 const updates = buildCluster($('cluster-svg'), {
   read: () => play?.motion(time) ?? null,
   state: () => (play ? 'norecord' : ''),

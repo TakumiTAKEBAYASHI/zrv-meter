@@ -8,6 +8,8 @@ import { GSensor } from './gforce.js';
 import { Poller } from './poller.js';
 import { Trip } from './trip.js';
 import { buildCluster } from './cluster.js';
+import { showPhoto } from './car.js';
+import { cutCar, loadPhoto, savePhoto } from './car-photo.js';
 import { Weather } from './weather.js';
 import { LogStore, Recorder } from './recorder.js';
 import { shareFile } from './share.js';
@@ -698,6 +700,24 @@ function menu(open) {
 }
 $('menu-button').onclick = () => menu($('menu').hidden);
 $('menu-back').onclick = () => menu(false);
+// 自車の画像。もう一度押すと元の絵に戻す
+let carPhoto = null;
+const setCarPhoto = (url) => { carPhoto = url; showPhoto(url); $('car-photo').textContent = url ? '自車を元の絵に戻す' : '自車の画像を選ぶ'; };
+setCarPhoto(loadPhoto());
+$('car-photo').onclick = () => { if (carPhoto) { savePhoto(null); setCarPhoto(null); } else $('car-photo-file').click(); };
+$('car-photo-file').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ''; // 同じ画像をもう一度選べるように
+  if (!file) return;
+  $('message').textContent = '画像から車を探しています…';
+  await new Promise((done) => setTimeout(done, 50)); // 先に上の文字を出す
+  try {
+    const url = await cutCar(file);
+    if (!url) { $('message').textContent = '車を見つけられませんでした。公式サイトのZR-Vを後ろ斜め上から見た画面を、車の全体が入るように撮った画像を選んでください。'; return; }
+    setCarPhoto(url);
+    $('message').textContent = savePhoto(url) ? '自車の画像を入れ替えました。横画面のメーターに出ます。画像はこの端末の中だけに保存しました。' : '自車の画像を入れ替えましたが、保存する場所が足りないため、ページを閉じると元に戻ります。';
+  } catch { $('message').textContent = 'この画像は読み込めませんでした。'; }
+};
 // 選んだら閉じる。記録のオン・オフは、変わったことが見えるように開いたままにする
 $('menu').addEventListener('click', (e) => { const item = e.target.closest('button, a'); if (item && !['record', 'towers'].includes(item.id)) menu(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('menu-button').focus(); } });

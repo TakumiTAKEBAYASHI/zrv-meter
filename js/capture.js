@@ -27,6 +27,7 @@ async function drawSvg(ctx, svg, box) {
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(outer))}`;
   await image.decode();
+  if (svg.querySelector('image[href]')) await new Promise((done) => setTimeout(done, 200)); // Safari は、中に含む画像の準備を待たない
   ctx.drawImage(image, box.x - more, box.y - more, w, h);
 }
 

@@ -1,4 +1,6 @@
 // 後ろ斜め上から見た白いZR-Vと、流れるドットの路面（SVG）。原点は、車の中心線とタイヤの接地面の交わるところ
+import { BOX } from './car-photo.js';
+
 const VIEW = '-968 -968 1936 1020';
 const TILT = Math.PI / 6; // 見下ろす角度
 const DIST = 2600; // カメラまでの距離
@@ -80,6 +82,15 @@ const GAP_X = 118, GAP_Z = 115, ROWS = 42, NEAR = -170;
 
 export const LAMPS = ['tail', 'brake', 'head', 'high', 'left', 'right', 'back'];
 
+// 画面にあるすべての車の、絵と画像の切り替え
+const shows = [];
+let photo = null;
+// url: 切り抜いた車の画像（js/car-photo.js）か、元の絵に戻すなら null
+export function showPhoto(url) {
+  photo = url;
+  for (const show of shows) show();
+}
+
 // road: 流れるドットの路面を付けるか。付けないときは、前を照らす光を車線の幅に収める
 export function buildCar(svg, road = true) {
   svg.setAttribute('viewBox', VIEW);
@@ -101,15 +112,26 @@ export function buildCar(svg, road = true) {
   <ellipse class="car-light high" cx="0" cy="${road ? -660 : -690}" rx="${road ? 880 : 500}" ry="${road ? 210 : 180}" fill="url(#car-high)"/>
   <g transform="scale(${SIZE}) translate(${-MID} ${-GROUND})">
   <path d="${SHADOW}" fill="#030304" opacity=".8" stroke="#030304" stroke-width="12" stroke-opacity=".4" stroke-linejoin="round"/>
-  ${BODY}
+  <g class="car-drawn">${BODY}
   <path d="M455,801.5L456.8,795Q458,792 459.2,795L461,801.5Z" fill="#6f7883"/>
   <rect x="449.5" y="909" width="17" height="11.5" rx="3" class="car-seam"/><path d="M453.5,910.5L454.8,919M462.5,910.5L461.2,919M454.3,915.5H461.7" stroke="#39414a" stroke-width="1.8" fill="none"/>
   <rect x="427" y="939" width="62" height="30" rx="1.5" fill="#f4f6f8" stroke="#7d8793" stroke-width="1.2"/>
-  ${unlit}${mirror(unlit)}${pair}${mirror(pair)}${light('brake', TOP, 46)}
+  ${unlit}${mirror(unlit)}</g>
+  <image x="${BOX.x}" y="${BOX.y}" width="${BOX.width}" height="${BOX.height}" preserveAspectRatio="none" style="display:none"/>
+  ${pair}${mirror(pair)}${light('brake', TOP, 46)}
   ${light('left', TURN, 60)}${mirror(light('right', TURN, 60))}
   </g>`;
   // 2台目を置いても、隠れているほうの色を参照しないように、名前を分ける
   svg.innerHTML = html.replace(/(id="|url\(#)car-(body|glass|metal|beam|high)\b/g, `$1${id}-$2`);
+
+  const drawn = svg.querySelector('.car-drawn'), picture = svg.querySelector('image');
+  const show = () => {
+    drawn.style.display = photo ? 'none' : '';
+    picture.style.display = photo ? '' : 'none';
+    if (photo) picture.setAttribute('href', photo); else picture.removeAttribute('href');
+  };
+  shows.push(show);
+  show();
 
   const ground = svg.querySelector('.car-road');
   const rows = Array.from({ length: road ? ROWS : 0 }, () => {
