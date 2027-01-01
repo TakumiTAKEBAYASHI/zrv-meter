@@ -213,6 +213,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
     if (key !== carShown) {
       carShown = key;
       car.set(on);
+      dials?.lamps(on);
       for (const { side, arrow } of arrows) arrow.classList.toggle('lit', !!on[side]);
     }
   };

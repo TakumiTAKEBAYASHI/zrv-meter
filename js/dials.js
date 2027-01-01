@@ -1,9 +1,11 @@
 // 横画面のもう1つのデザイン（2つの円）。左: 外側がエンジン回転数、内側がシステム出力の割合。右: 外側が車速、内側が電池と燃料
+import { buildCar } from './car.js';
 import { RANGE_NAMES } from './pids.js';
 import { WEATHER_ICONS, WEATHER_NAMES } from './weather.js';
 
 const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 135; // HUB: 針が消えきるところ。真上から左右に135度ずつ
 const CORE = 52; // 左の内側の円の、白い針が消えきるところ。中の数字に重ねない
+const TOP_ROW = Y - 15, LOW_ROW = Y + 23; // 内側の円の中の、上と下の段の数字の高さ。左右で揃える
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -31,6 +33,7 @@ const arc = (cx, r, from, to) => {
   return `M${f(at(cx, r, from))}A${r},${r} 0 ${Math.abs(to - from) * 2 * SWEEP > 180 ? 1 : 0} ${to > from ? 1 : 0} ${f(at(cx, r, to))}`;
 };
 
+const CAR = 0.112, CAR_Y = 408; // 自車の大きさと、タイヤの下の高さ
 const WORD_GAP = 0.045; // CHARGE・POWER の文字を、弧の端から離す量（弧全体に対する割合）
 const TAILS = 26, TAIL = 0.42; // 針の後ろに残る光の、重ねる数と長さ（目盛り全体に対する割合）
 const SWEEP_MS = 650, LOST_MS = 3000; // 接続したときに針を振り切る時間、つなぎ直しとみなす途切れの長さ
@@ -72,7 +75,7 @@ const DEFS = (S) => {
   return defs;
 };
 
-// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y), over(m, low) } を返す
+// S: SVGの要素を作る関数、on: 値が届いたときの登録、c: 設定、evMark: EVマークを作る関数、levelIcon: 電池と給油機の絵を作る関数、weather: () => 今の気温と天気か null。{ node, move(dt, jump), fit(y), over(m, low), lamps(点灯中のランプ) } を返す
 export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const node = S('g', { class: 'dials' }), left = S('g', { class: 'dials-left' });
   let into = node;
@@ -83,7 +86,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   const text = (x, y, cls, value, attrs) => { const n = S('text', { x, y, class: cls, ...attrs }, value); add(n); return n; };
 
   const side = (cx) => (cx === LEFT ? 'l' : 'r');
-  const tube = (cx, r, name) => add(S('path', { d: arc(cx, r, 0, 1), class: 'dials-tube', stroke: `url(#dials-tube-${name}-${side(cx)})` }));
+  const tube = (cx, r, name, from = 0, to = 1) => add(S('path', { d: arc(cx, r, from, to), class: 'dials-tube', stroke: `url(#dials-tube-${name}-${side(cx)})` }));
   const solids = []; // 陰影の面。地図を背景にしたときは薄くして、地図を透かす
   const solid = (r, cx, y, attrs) => { const n = S('circle', { cx, cy: y, r, ...attrs }); solids.push(n); add(n); };
 
@@ -144,7 +147,10 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   // 地図を背景にしたときに、円の下に敷く半透明の黒
   const plates = SIDES.map(([cx], i) => { const n = S('circle', { cx, cy: Y, r: OUT + 13, class: 'dials-plate' }); sides[i].append(n); return n; });
   leftSide.append(left);
-  node.append(DEFS(S), ...sides);
+  // 2つの円の間に置く自車。道と地平線は、背景（js/scenery.js）が描く
+  const carBox = S('svg', { x: 500 - 968 * CAR, y: CAR_Y - 968 * CAR, width: 1936 * CAR, height: 1020 * CAR }), car = c.showCar ? buildCar(carBox, false) : null;
+  carBox.setAttribute('aria-hidden', 'true');
+  node.append(DEFS(S), ...(car ? [carBox] : []), ...sides);
 
   // ---- 左の外側: エンジン回転数 ----
   into = left;
@@ -159,9 +165,9 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
   tube(LEFT, IN, 'in');
-  for (const [p, r] of [[0, IN - 21], [50, IN - 22], [100, IN - 31]]) { // 100 は、隣の POWER の文字を避けて内側へ
+  for (const [p, r, past] of [[0, IN - 21, 0], [50, IN - 22, 0], [100, IN - 3, 0.07]]) { // 100 は、弧の終わりの先に置いて、中を広く使う
     spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
-    const [x, y] = at(LEFT, r, scale(p));
+    const a = ((scale(p) + past) * 2 - 1) * SWEEP * Math.PI / 180, x = LEFT + r * Math.sin(a), y = Y - r * Math.cos(a);
     text(x, y + 4, 'mid dials-mark', p);
   }
   // 弧に沿わせた文字
@@ -186,18 +192,19 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
 
   // ---- 右の内側: 電池（左半分）と燃料（右半分）。どちらも下から上へ増える ----
   add(S('path', { d: arc(RIGHT, IN + 11, 0, 1), class: 'dials-rim thin' }));
-  const ROW = Y - 18; // 航続可能距離の行の高さ。電池と給油機の絵も並べる
+  const ROW = TOP_ROW - 9; // 電池と給油機の絵の高さ。航続可能距離と並べる
   for (const [id, side, low, empty, full] of [['soc', -1, -1, '0', '100'], ['fuelLevel', 1, 12, 'E', 'F']]) {
     const from = side < 0 ? 0 : 1, to = 0.5 + side * 0.02, d = arc(RIGHT, IN, from, to);
     const level = line(d, `dials-level ${id}`);
     add(S('path', { d, class: 'dials-track' }), level);
+    tube(RIGHT, IN, 'in', from, to); // 左右はつなげない
     for (const k of [0.25, 0.5, 0.75]) spoke(RIGHT, IN - 7, IN + 7, from + (to - from) * k, 'dials-gap');
     // 両端の文字。上の端は左右の文字が近いので、少し外へ離す
     for (const [name, t] of [[empty, from], [full, 0.5 + side * 0.043]]) {
       const [x, y] = at(RIGHT, IN - 19, t);
       text(x, y + 4, 'mid dials-mark', name);
     }
-    const mark = levelIcon(id, RIGHT + side * (IN - 22), ROW, 0.45); // 弧のすぐ内側。航続可能距離と一列に並べる
+    const mark = levelIcon(id, RIGHT + side * (IN - 23.5), ROW, 0.45); // 弧のすぐ内側。航続可能距離と一列に並べる
     add(mark);
     on(id, (_, raw) => {
       length(level, (raw ?? 0) / 100);
@@ -206,10 +213,8 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     });
   }
 
-  tube(RIGHT, IN, 'in');
-
   // ---- 航続可能距離（右の円の真ん中）。矢印の先は、燃料の弧の給油機の絵 ----
-  const reach = S('g', { role: 'img' }), reachText = S('text', { x: RIGHT + 26, y: ROW + 9, class: 'end dials-reach' }), reachKm = S('tspan', {}, '--');
+  const reach = S('g', { role: 'img' }), reachText = S('text', { x: RIGHT + 26, y: TOP_ROW, class: 'end dials-reach' }), reachKm = S('tspan', {}, '--');
   reachText.append(reachKm, S('tspan', { dx: 3, class: 'dials-reach-unit' }, 'km'));
   reach.append(reachText, ...[33, 42].map((x) => S('path', { d: `M${RIGHT + x},${ROW - 5}l8,5l-8,5Z`, class: 'dials-reach-arrow' })));
   add(reach);
@@ -229,10 +234,10 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       box.setAttribute('aria-label', `${label} ${raw == null ? '不明' : `${d.text}${unit}`}`);
     });
   };
-  fact('engineEconomy', RIGHT, ROW + 40, 'エンジン燃費', 'km/L');
+  fact('engineEconomy', RIGHT, LOW_ROW, 'エンジン燃費', 'km/L');
   into = leftSide;
-  fact('systemEconomy', LEFT, Y + 19, 'システム燃費', 'km/L');
-  fact('evShare', LEFT, Y - 20, 'EV比率', '%');
+  fact('systemEconomy', LEFT, LOW_ROW, 'システム燃費', 'km/L');
+  fact('evShare', LEFT, TOP_ROW, 'EV比率', '%');
   into = rightSide;
 
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
@@ -332,11 +337,13 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
       const k = mix(1, SMALL, m);
       sides[i].setAttribute('transform', `translate(${(mix(from, to, m) - from * k).toFixed(1)} ${(mix(Y, low, m) - Y * k).toFixed(1)}) scale(${k.toFixed(3)})`);
     });
+    carBox.style.opacity = 1 - m;
+    carBox.style.display = m === 1 ? 'none' : ''; // 地図の上には出さない
     for (const n of plates) n.style.opacity = m;
     for (const n of solids) n.style.opacity = mix(1, 0.4, m);
     odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13 + CAST + CAST_DOWN) * SMALL - 437) * m).toFixed(1)})`); // 権利の表記のすぐ上
     node.classList.toggle('over-map', m > 0.5);
   };
   over(0);
-  return { node, move, fit, over };
+  return { node, move, fit, over, lamps: (on) => car?.set(on) };
 }

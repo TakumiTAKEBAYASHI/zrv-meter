@@ -93,14 +93,15 @@ const GAP_X = 118, GAP_Z = 115, ROWS = 42, NEAR = -170;
 
 export const LAMPS = ['tail', 'brake', 'head', 'high', 'left', 'right', 'back'];
 
-export function buildCar(svg) {
+// road: 流れるドットの路面を付けるか。付けないときは、前を照らす光を車線の幅に収める
+export function buildCar(svg, road = true) {
   svg.setAttribute('viewBox', VIEW);
   svg.setAttribute('role', 'img');
   svg.classList.add('car');
   const id = `car-half-${Math.random().toString(36).slice(2, 8)}`;
   const pair = light('tail', TAIL, 26) + light('back', BACK, 48) + light('brake', BRAKE, 60);
   const unlit = `<path d="${TAIL.join('')}" fill="#5d1519"/><path d="${BRAKE[0]}" fill="#34383e"/><path d="${BACK[0]}" fill="#7b848f"/>`;
-  svg.innerHTML = `<defs>
+  const html = `<defs>
     <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#eef1f5"/><stop offset=".7" stop-color="#ced5dd"/><stop offset="1" stop-color="#98a2ae"/></linearGradient>
     <linearGradient id="car-side" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#aab3be"/><stop offset="1" stop-color="#e6eaef"/></linearGradient>
     <linearGradient id="car-roof" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d5dbe2"/><stop offset=".5" stop-color="#f6f8fa"/><stop offset="1" stop-color="#fff"/></linearGradient>
@@ -111,8 +112,8 @@ export function buildCar(svg) {
     <radialGradient id="car-high"><stop offset="0" stop-color="#e2eeff"/><stop offset=".5" stop-color="#a9cdff" stop-opacity=".6"/><stop offset="1" stop-color="#7fb4ff" stop-opacity="0"/></radialGradient>
   </defs>
   <g class="car-road"></g>
-  <ellipse class="car-light head" cx="0" cy="-690" rx="740" ry="200" fill="url(#car-beam)"/>
-  <ellipse class="car-light high" cx="0" cy="-755" rx="880" ry="210" fill="url(#car-high)"/>
+  <ellipse class="car-light head" cx="0" cy="${road ? -690 : -770}" rx="${road ? 740 : 430}" ry="${road ? 200 : 170}" fill="url(#car-beam)"/>
+  <ellipse class="car-light high" cx="0" cy="${road ? -755 : -780}" rx="${road ? 880 : 500}" ry="${road ? 210 : 180}" fill="url(#car-high)"/>
   <path d="${SHADOW}" fill="#030304" opacity=".8" stroke="#030304" stroke-width="30" stroke-opacity=".5" stroke-linejoin="round"/>
   <path d="${SHOULDER}" fill="url(#car-side)"/>
   <path d="${MIRROR}" fill="#c3cad2"/>${mirror(`<path d="${MIRROR}" fill="#c3cad2"/>`)}
@@ -128,11 +129,13 @@ export function buildCar(svg) {
   ${p('M552,152H690', 'stroke="#5a1113" stroke-width="8"')}
   ${unlit}${mirror(unlit)}${pair}${mirror(pair)}${light('brake', TOP, 46)}
   ${light('left', TURN, 60)}${mirror(light('right', TURN, 60))}`;
+  // 2台目を置いても、隠れているほうの色を参照しないように、名前を分ける
+  svg.innerHTML = html.replace(/(id="|url\(#)car-(body|side|roof|glass|metal|beam|high)\b/g, `$1${id}-$2`);
 
-  const road = svg.querySelector('.car-road');
-  const rows = Array.from({ length: ROWS }, () => {
+  const ground = svg.querySelector('.car-road');
+  const rows = Array.from({ length: road ? ROWS : 0 }, () => {
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    road.append(line);
+    ground.append(line);
     return line;
   });
   let travel = 0;

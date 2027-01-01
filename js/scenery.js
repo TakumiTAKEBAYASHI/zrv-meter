@@ -1,4 +1,4 @@
-// 円のデザインの背景。太陽の高さと天気に合わせた、湖と山の景色を描く。計算はこの端末の中だけで行う
+// 円のデザインの背景。太陽の高さと天気に合わせた空と、地平線へ伸びる道を描く。自車は js/dials.js が上に置く。計算はこの端末の中だけで行う
 // 運転中に目を引かないよう、動かさず、暗めの色にする
 import { sunAltitude } from './sun.js';
 
@@ -46,15 +46,8 @@ export function sunNow(ms, at) {
 // いつも同じ並びになる乱数
 const dice = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-const SHORE = 392; // 水際の高さ。画面の座標は、メーターと同じ（中央が 500, 240）
-function ridge(ctx, left, right, height, fill) {
-  ctx.beginPath();
-  ctx.moveTo(left, SHORE + 1);
-  for (let x = left; x <= right + 6; x += 6) ctx.lineTo(x, SHORE - height(x));
-  ctx.lineTo(right + 6, SHORE + 1);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
+const HORIZON = 150; // 地平線の高さ。画面の座標は、メーターと同じ（中央が 500, 240）
+const LANE = 0.285; // 車線の開き具合。地平線から1下がるごとの、真ん中から線までの幅
 function glow(ctx, x, y, r, stops, squash = 1) {
   ctx.save();
   ctx.translate(x, y);
@@ -71,24 +64,22 @@ function cloud(ctx, x, y, size, color, alpha, roll) {
     glow(ctx, x + t * size * 1.9, y - roll() * size * 0.1, r * 1.5, [[0, css(color, alpha)], [0.45, css(color, alpha * 0.55)], [1, css(color, 0)]], 0.5);
   }
 }
-const PEAK = 128; // 真ん中の山の高さ
-const peak = (x) => { const d = Math.abs(x - 500); return d < 13 ? PEAK - d * 0.12 : PEAK * Math.exp(-(d - 13) / 92); };
-
 // 幅 w・高さ h の画面いっぱいに描く
 export function paint(ctx, w, h, { h: sun, rising, kind }) {
   const { sort, air, colors: [top, middle, low], night, day } = skyLook(sun, rising, kind);
-  const u = Math.min(w / 1000, h / 480), left = 500 - w / u / 2, right = 500 + w / u / 2, up = 240 - h / u / 2, down = 240 + h / u / 2;
+  const u = Math.min(w / 1000, h / 480), left = 500 - w / u / 2, right = 500 + w / u / 2, up = 240 - h / u / 2, down = 240 + h / u / 2, deep = down - HORIZON;
   ctx.save();
   ctx.scale(u, u);
   ctx.translate(-left, -up);
   const all = (fill, y = up, to = down) => { ctx.fillStyle = fill; ctx.fillRect(left, y, right - left, to - y); };
   const fade = (y1, y2, stops) => { const g = ctx.createLinearGradient(0, y1, 0, y2); for (const [t, c] of stops) g.addColorStop(t, c); return g; };
-  all(fade(up, SHORE, [[0, css(top)], [0.5, css(middle)], [1, css(low)]]));
+  const high = Math.max(up, HORIZON - 260); // 縦に長い画面でも、空の色の移り変わりは地平線の近くに収める
+  all(fade(high, HORIZON, [[0, css(top)], [0.5, css(middle)], [0.88, css(low)], [1, css(mix(low, WHITE, 0.12))]]), up, HORIZON);
 
   // 星
   let roll = dice(7);
   for (let i = 0; i < 260; i++) {
-    const x = left + roll() * (right - left), y = up + roll() ** 1.3 * (SHORE - 60 - up), r = 0.5 + roll() ** 4 * 1.1, a = (0.25 + roll() * 0.65) * night * air.see;
+    const x = left + roll() * (right - left), y = up + roll() ** 1.3 * (HORIZON - 8 - up), r = 0.5 + roll() ** 4 * 1.1, a = (0.25 + roll() * 0.65) * night * air.see;
     if (a < 0.02) continue;
     ctx.fillStyle = `rgba(225,235,255,${a})`;
     ctx.beginPath();
@@ -96,82 +87,81 @@ export function paint(ctx, w, h, { h: sun, rising, kind }) {
     ctx.fill();
   }
   // 太陽。2つの円の間を、高さに合わせて昇り降りする
-  const sunX = 500 + (rising ? -1 : 1) * 26 * clamp(1 - sun / 50), sunY = SHORE - 8 - clamp((sun + 2) / 52) ** 0.75 * 275, warm = mix([255, 170, 95], [255, 244, 214], clamp(sun / 18));
+  const sunX = 500 + (rising ? -1 : 1) * 34 * clamp(1 - sun / 50), sunY = HORIZON + 2 - clamp((sun + 2) / 52) ** 0.75 * 78, warm = mix([255, 170, 95], [255, 244, 214], clamp(sun / 18));
   if (sun > -5 && air.see) {
     const a = air.see * clamp((sun + 5) / 6);
     ctx.globalCompositeOperation = 'lighter';
-    glow(ctx, sunX, sunY, 300, [[0, css(warm, 0.42 * a)], [0.25, css(warm, 0.16 * a)], [0.6, css(warm, 0.04 * a)], [1, css(warm, 0)]]);
+    glow(ctx, sunX, sunY, 210, [[0, css(warm, 0.42 * a)], [0.25, css(warm, 0.16 * a)], [0.6, css(warm, 0.04 * a)], [1, css(warm, 0)]]);
     ctx.globalCompositeOperation = 'source-over';
-    glow(ctx, sunX, sunY, 21, [[0, css(mix(warm, WHITE, 0.5), a)], [0.85, css(mix(warm, WHITE, 0.25), a)], [1, css(warm, 0)]]);
+    glow(ctx, sunX, sunY, 13, [[0, css(mix(warm, WHITE, 0.75), a)], [0.85, css(mix(warm, WHITE, 0.6), a)], [1, css(warm, 0)]]);
   }
   // 月
   const moon = night * air.see;
   if (moon > 0.02) {
-    glow(ctx, 524, 128, 110, [[0, `rgba(190,210,255,${0.26 * moon})`], [0.3, `rgba(190,210,255,${0.11 * moon})`], [0.65, `rgba(190,210,255,${0.03 * moon})`], [1, 'rgba(190,210,255,0)']]);
+    glow(ctx, 536, 98, 90, [[0, `rgba(190,210,255,${0.26 * moon})`], [0.3, `rgba(190,210,255,${0.11 * moon})`], [0.65, `rgba(190,210,255,${0.03 * moon})`], [1, 'rgba(190,210,255,0)']]);
     ctx.fillStyle = `rgba(244,240,222,${moon})`;
     ctx.beginPath();
-    ctx.arc(524, 128, 15, -1.9, 1.9);
-    ctx.arc(515, 128, 15.5, 1.25, -1.25, true);
+    ctx.arc(536, 98, 10, -1.9, 1.9);
+    ctx.arc(530, 98, 10.3, 1.25, -1.25, true);
     ctx.fill();
   }
   // 雲
   const lit = mix(mix(low, WHITE, 0.45 * day + 0.06), middle, sort === 'rain' || sort === 'thunder' ? 0.6 : 0.15);
   roll = dice(31);
-  if (sort === 'partly' || sort === 'fog') for (const [x, y, s] of [[440, 176, 74], [585, 228, 66], [70, 40, 120], [930, 30, 130], [20, 330, 80], [985, 320, 90], [330, 22, 70], [690, 48, 80]]) cloud(ctx, x, y, s, lit, air.cloud * 0.55, roll);
+  if (sort === 'partly' || sort === 'fog') for (const [x, y, s] of [[448, 112, 46], [566, 126, 40], [70, 40, 120], [930, 30, 130], [366, 62, 64], [660, 74, 60], [470, 136, 34]]) cloud(ctx, x, y, s, lit, air.cloud * 0.55, roll);
   else if (air.cloud) {
-    for (let i = 0; i < 46; i++) { const y = up + (i / 46) * (SHORE - 130 - up); cloud(ctx, left + roll() * (right - left), y, 120 + roll() * 130, mix(lit, top, roll() * 0.75), 0.16, roll); }
+    for (let i = 0; i < 60; i++) { const t = i / 60, y = up + t * (HORIZON - 14 - up); cloud(ctx, left + roll() * (right - left), y, (1 - t * 0.6) * (110 + roll() * 110), mix(lit, top, roll() * 0.75), 0.16, roll); }
   }
   // 稲妻。光らせず、絵のまま置く
   if (sort === 'thunder') {
     ctx.lineJoin = 'round';
-    const path = new Path2D('M512,92L492,150L508,156L478,214L497,220L470,286M497,220L520,258');
-    for (const [width, a] of [[16, 0.05], [9, 0.1], [4.5, 0.25], [1.8, 0.95]]) { ctx.strokeStyle = `rgba(214,222,255,${a})`; ctx.lineWidth = width; ctx.stroke(path); }
+    const path = new Path2D('M540,62L528,88L537,91L522,118L532,121L520,149M532,121L545,139');
+    for (const [width, a] of [[11, 0.05], [6, 0.1], [3, 0.25], [1.2, 0.95]]) { ctx.strokeStyle = `rgba(214,222,255,${a})`; ctx.lineWidth = width; ctx.stroke(path); }
   }
 
-  // 山
-  const snowy = sort === 'snow', shade = (m) => mix(low, GROUND, m);
-  ridge(ctx, left, right, (x) => Math.max(0, 34 + 15 * Math.sin(x / 71 + 1) + 9 * Math.sin(x / 29) + 4 * Math.sin(x / 11)), css(shade(0.38)));
-  ridge(ctx, left, right, peak, css(shade(0.5)));
-  // 雪をかぶった頂
-  ctx.beginPath();
-  const line = PEAK * (snowy ? 0.36 : 0.66), edge = 13 + 92 * Math.log(PEAK / line);
-  ctx.moveTo(500 - edge, SHORE - line);
-  for (let x = 500 - edge; x <= 500 + edge; x += 2) ctx.lineTo(x, SHORE - peak(x));
-  for (let x = 500 + edge, n = 0; x > 500 - edge; x -= edge / 5, n++) ctx.lineTo(x, SHORE - Math.min(peak(x), line + (n % 2 ? 15 : 0)));
-  ctx.fillStyle = css(mix(low, WHITE, 0.25 + 0.4 * day), 0.85 * (sort === 'rain' || sort === 'thunder' ? 0.45 : 1));
-  ctx.fill();
-  const near = (x) => Math.max(0, 15 + 9 * Math.sin(x / 53 + 2) + 4 * Math.sin(x / 17) + 1.5 * Math.sin(x / 5) + Math.abs(x - 500) * 0.035);
-  ridge(ctx, left, right, near, css(snowy ? mix(shade(0.72), WHITE, 0.14) : shade(0.76)));
-
-  // 湖。空の色を映し、手前ほど暗く
-  all(fade(SHORE, down, [[0, css(shade(0.42))], [0.3, css(shade(0.74))], [1, css(GROUND)]]), SHORE);
+  // 地面。地平線のそばだけ空の色を映し、手前ほど暗く
+  const snowy = sort === 'snow', wet = sort === 'rain' || sort === 'thunder', shade = (m) => mix(low, GROUND, m);
+  const floor = (m) => css(snowy ? mix(shade(m), WHITE, 0.2 * (1 - m * 0.6)) : shade(m));
   ctx.save();
   ctx.beginPath();
-  ctx.rect(left, SHORE, right - left, down - SHORE);
+  ctx.rect(left, HORIZON, right - left, deep); // 光が空へはみ出さないようにする
   ctx.clip();
-  const mirror = (x, color, a) => glow(ctx, x, SHORE, 62, [[0, css(color, a)], [0.3, css(color, a * 0.5)], [0.65, css(color, a * 0.13)], [1, css(color, 0)]], 1.1);
-  if (sun > -5 && air.see) mirror(sunX, warm, 0.34 * air.see * clamp((sun + 5) / 6));
-  if (moon > 0.02) mirror(524, [190, 210, 255], 0.2 * moon);
-  roll = dice(5);
-  for (let i = 0; i < 70; i++) { // さざ波
-    const d = roll(), y = SHORE + 3 + d * (down - SHORE), len = 14 + d * 60;
-    ctx.fillStyle = css(mix(low, WHITE, 0.2), 0.11 * (1 - d * 0.8));
-    ctx.fillRect(left + roll() * (right - left), y, len, 0.8);
+  all(fade(HORIZON, down, [[0, floor(0.5)], [0.1, floor(0.72)], [0.35, floor(0.87)], [1, floor(0.97)]]), HORIZON);
+  const mirror = (x, color, a) => glow(ctx, x, HORIZON, 120, [[0, css(color, a)], [0.3, css(color, a * 0.45)], [0.65, css(color, a * 0.12)], [1, css(color, 0)]], 0.55);
+  if (sun > -5 && air.see) mirror(sunX, warm, 0.5 * air.see * clamp((sun + 5) / 6) * clamp(1.2 - sun / 40, 0.3));
+  if (moon > 0.02) mirror(530, [190, 210, 255], 0.22 * moon);
+  // 走っている車線。奥は地平線に溶ける
+  const lane = (from, to, fill) => { // 真ん中からの幅（車線の半分を1とする）で、地平線の1点から広がる面
+    const x = (k) => 500 + k * LANE * deep;
+    ctx.beginPath();
+    ctx.moveTo(500, HORIZON);
+    ctx.lineTo(x(from), down);
+    ctx.lineTo(x(to), down);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  const road = mix(shade(0.8), [150, 170, 198], 0.16);
+  lane(-1, 1, fade(HORIZON, down, [[0, css(road, 0)], [0.25, css(road, 0.5)], [0.75, css(road, 1)], [1, css(road, 0.55)]]));
+  if (wet) for (const k of [-0.62, 0, 0.55]) lane(k - 0.14, k + 0.14, fade(HORIZON, down, [[0, css(low, 0.4)], [0.5, css(low, 0.2)], [1, css(low, 0)]])); // ぬれた路面の照り返し
+  for (const k of [-1, 1]) for (const [half, a] of [[0.06, 0.1], [0.038, 0.16], [0.017, 0.85]]) {
+    lane(k - half, k + half, fade(HORIZON, down, [[0, css([226, 236, 250], 0)], [0.12, css([226, 236, 250], a * 0.35)], [0.45, css([226, 236, 250], a)], [1, css([226, 236, 250], a)]]));
   }
   ctx.restore();
-  // 対岸の灯り
+  // 地平線の光
+  const edge = mix(low, WHITE, 0.3 + 0.2 * day), shine = 0.45 + 0.35 * air.see;
+  glow(ctx, 500, HORIZON, 560, [[0, css(edge, 0.5 * shine)], [0.35, css(edge, 0.22 * shine)], [1, css(edge, 0)]], 0.045);
+  glow(ctx, 500, HORIZON, 480, [[0, css(mix(edge, WHITE, 0.4), 0.95 * shine)], [0.5, css(edge, 0.5 * shine)], [1, css(edge, 0)]], 0.0045);
+  // 地平線の街の灯り
   roll = dice(19);
-  const lamps = clamp((4 - sun) / 9);
-  for (let i = 0; i < 90 && lamps; i++) {
-    const x = left + roll() * (right - left), y = SHORE - 2 - roll() * 7, a = lamps * (0.35 + roll() * 0.6);
+  const lamps = clamp((4 - sun) / 9) * (sort === 'fog' ? 0.4 : 1);
+  for (let i = 0; i < 150 && lamps; i++) {
+    const x = left + roll() * (right - left), y = HORIZON - 1 - roll() ** 2 * 5, a = lamps * (0.35 + roll() * 0.6);
     ctx.fillStyle = `rgba(255,${196 + roll() * 40},${130 + roll() * 60},${a})`;
-    ctx.fillRect(x, y, 1.5, 1.5);
-    ctx.fillStyle = `rgba(255,200,130,${a * 0.18})`;
-    ctx.fillRect(x, SHORE + 2, 1.5, 7 + roll() * 14);
+    ctx.fillRect(x, y, 1.2, 1.2);
   }
 
   // 霧・雨・雪
-  if (sort === 'fog') for (const [y, r, a] of [[300, 620, 0.3], [350, 760, 0.42], [392, 900, 0.46], [240, 560, 0.16]]) glow(ctx, 500 + (y % 7) * 20 - 60, y, r, [[0, css(mix(low, WHITE, 0.22 * day + 0.05), a)], [1, css(low, 0)]], 0.085);
+  if (sort === 'fog') for (const [y, r, a] of [[104, 560, 0.22], [132, 700, 0.4], [154, 820, 0.5], [186, 620, 0.26]]) glow(ctx, 500 + (y % 7) * 20 - 60, y, r, [[0, css(mix(low, WHITE, 0.22 * day + 0.05), a)], [1, css(low, 0)]], 0.085);
   roll = dice(43);
   if (sort === 'rain' || sort === 'thunder') {
     ctx.lineWidth = 1;
