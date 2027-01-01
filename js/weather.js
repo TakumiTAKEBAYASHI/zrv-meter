@@ -40,11 +40,11 @@ export class Weather {
     this.busy = true;
     this.next = now + RETRY;
     try {
-      const res = await this.get(weatherUrl(await this.where()));
+      const at = await this.where(), res = await this.get(weatherUrl(at));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { temperature_2m: temp, weather_code: code, is_day: day } = (await res.json()).current;
       if (!Number.isFinite(temp)) throw new Error('気温がない');
-      this.last = { temp, kind: weatherKind(code, day), credit: WEATHER_CREDIT, at: now };
+      this.last = { temp, kind: weatherKind(code, day), credit: WEATHER_CREDIT, at: now, lat: at.latitude, lon: at.longitude };
       this.next = now + EVERY;
     } catch (e) {
       if (e?.code === 1) this.next = Infinity; // 位置情報が許可されていない。読み込み直すまで尋ねない

@@ -97,6 +97,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
   body { background: #050506; }
   #meter { display: none; }
   #cluster { flex: 1; display: block; position: relative; min-height: 0; }
+  #scenery { position: fixed; inset: 0; width: 100%; height: 100%; }
   #cluster-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   body:has(#cluster:not([hidden])) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
   #menu { grid-template-columns: 1fr 1fr; width: 420px; }
@@ -173,13 +174,12 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .dials-halo { fill: url(#dials-hand); fill-opacity: .08; }
 #cluster-svg .dials-pointer { fill: url(#dials-pointer); }
 #cluster-svg .dials-pointer-halo { fill: url(#dials-pointer); fill-opacity: .12; }
-#cluster-svg .dials-credit text { fill: var(--ink2); font-size: 11px; }
+#cluster-svg .dials-credit text { fill: #d5dbe3; font-size: 11px; }
 #cluster-svg .dials-credit { animation: credit-away .6s 6s forwards; }
 #cluster-svg .dials-clock { font-size: 22px; font-weight: 600; }
 #cluster-svg .dials-range { font-size: 36px; font-weight: 700; }
 #cluster-svg .dials-odo { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
-#cluster-svg .dials-odo-word { fill: var(--ink2); font-size: 13px; }
-#cluster-svg .over-map .dials-odo-word { fill: #d5dbe3; }
+#cluster-svg .dials-odo-word { fill: #d5dbe3; font-size: 13px; }
 .dials-level.soc { stroke: #27b4ff; }
 .dials-level.fuelLevel { stroke: #e9edf2; }
 .dials-level.warn { stroke: #ff3b30; }
@@ -202,7 +202,7 @@ textarea { width: 100%; padding: 8px; border: 1px solid var(--track); border-rad
 #cluster-svg .over-map .dials-num.hot { fill: #ff8a7e; }
 #cluster-svg .over-map .dials-credit text { fill: #fff; }
 /* 円の外の文字（時刻・気温・総走行距離）は下地を敷かず、地図の色に合わせて白か黒にする。細い縁取りで、道や地名の上でも読めるように */
-#cluster-svg .over-map .dials-free text { stroke: #0c0f14; stroke-width: 3.5; stroke-opacity: .7; stroke-linejoin: round; paint-order: stroke; }
+#cluster-svg .dials-free text { stroke: #0c0f14; stroke-width: 3.5; stroke-opacity: .7; stroke-linejoin: round; paint-order: stroke; }
 #live-map[data-theme="light"] ~ #cluster-svg .over-map .dials-free :is(text, tspan) { fill: #11161d; stroke: #fff; stroke-opacity: .85; }
 .dials-sky-edge { display: none; }
 #live-map[data-theme="light"] ~ #cluster-svg .over-map .dials-sky-edge { display: inline; }

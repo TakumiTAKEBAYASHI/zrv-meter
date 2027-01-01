@@ -25,6 +25,7 @@ import { Destination } from './destination.js';
 import { Follower } from './follow.js';
 import { LiveMap } from './live-map.js';
 import { Lanes } from './lanes.js';
+import { Scenery, demoSky, sunNow } from './scenery.js';
 import { Signals } from './signals.js';
 import { Highway } from './highway.js';
 
@@ -711,7 +712,15 @@ new MutationObserver(() => {
 
 build();
 const sensor = new GSensor();
-const weather = new Weather(), DEMO_SKY = { temp: 8, kind: 'sunCloud', credit: 'デモ用の天気' };
+const weather = new Weather(), scenery = new Scenery($('scenery'));
+// デモでは、時間帯と天気の見本を順に出す
+const sample = () => (isDemo && poller ? demoSky(Date.now() - transport.start) : null);
+let shownSample = null;
+const demoWeather = () => { const { kind } = sample(); return shownSample?.kind === kind ? shownSample : (shownSample = { temp: 8, kind, credit: 'デモ用の天気' }); };
+setInterval(() => {
+  const w = weather.look(Date.now(), false);
+  scenery.update(sample() ?? { ...sunNow(Date.now(), w), kind: w?.kind ?? null });
+}, 500);
 const readG = () => (isDemo && poller ? demoG(Date.now() - transport.start) : sensor.value);
 updates.push(...buildCluster($('cluster-svg'), {
   read: readG,
@@ -734,7 +743,8 @@ updates.push(...buildCluster($('cluster-svg'), {
   box: $('live-map'),
   skip: (e) => liveMap.onMap(e),
   // 円のデザインを表示している間だけ呼ばれる。接続中に限って尋ね、デモでは見本を出す（何も送らない）
-  weather: () => (isDemo && poller ? DEMO_SKY : weather.look(Date.now(), !!poller && wanted && !document.hidden && $('cluster').getClientRects().length > 0)),
+  weather: () => (isDemo && poller ? demoWeather() : weather.look(Date.now(), !!poller && wanted && !document.hidden && $('cluster').getClientRects().length > 0)),
+  scene: (level) => scenery.show(level),
   change: (on, tapped) => {
     mapPage = on;
     if (on && tapped && !isDemo) sensor.start(); // トンネルなどでの位置の推定に使う。許可はタップの中でしか求められない

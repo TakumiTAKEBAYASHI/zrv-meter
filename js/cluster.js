@@ -518,6 +518,7 @@ export function buildCluster(svg, g, lampState, tireState, map) {
         map.box.style.opacity = Math.max(m, behind * (1 - Math.min(1, Math.abs(o) * 1.5)));
       } else map.box.style.opacity = m || '';
       wideHint.style.opacity = Math.max(m, behind);
+      map.scene?.((design ? 1 - Math.abs(o) : Math.abs(o)) * (1 - m) * (1 - behind)); // 円のデザインの背景の景色
     };
     const swap = () => {
       design = design ? 0 : 1;

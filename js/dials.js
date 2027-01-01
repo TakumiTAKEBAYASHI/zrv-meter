@@ -65,8 +65,6 @@ const DEFS = (S) => {
       gradient('radialGradient', `dials-tube-${name}-${id}`, { cx, cy: Y, r: r + 6 }, [[s(-6), '#000000', 0.6], [s(-2.5), '#000000', 0.12], [s(1.5), '#ffffff', 0.26], [s(3.5), '#000000', 0.05], [1, '#000000', 0.5]]);
     }
   }
-  gradient('radialGradient', 'dials-floor', { cx: 500, cy: 0, r: 330, gradientTransform: 'translate(0 452) scale(1 .16)' }, [[0, '#2f86e6', 0.42], [0.5, '#1d5fae', 0.14], [1, '#1d5fae', 0]]);
-  gradient('linearGradient', 'dials-horizon', { x1: 300, x2: 700, y1: 0, y2: 0 }, [[0, '#8cc4ff', 0], [0.5, '#d6ebff', 0.95], [1, '#8cc4ff', 0]]);
   // 内側の円の文字を載せる線。純正メーターと同じく、弧の両端で向かい合い、文字の上が円の中心を向く
   for (const [id, from, to] of [['dials-charge-line', 0.5, WORD_GAP], ['dials-power-line', 1 - WORD_GAP, 0.5]]) {
     defs.append(S('path', { id, d: arc(LEFT, IN - 12, from, to) }));
@@ -137,8 +135,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     };
   };
 
-  const floor = S('g'), sides = SIDES.map(() => S('g', { class: 'dials-side' })), [leftSide, rightSide] = sides;
-  floor.append(S('ellipse', { cx: 500, cy: 452, rx: 330, ry: 53, fill: 'url(#dials-floor)' }), S('rect', { x: 300, y: 451, width: 400, height: 1.6, fill: 'url(#dials-horizon)' }));
+  const sides = SIDES.map(() => S('g', { class: 'dials-side' })), [leftSide, rightSide] = sides;
   // 大きい円の外側に落ちる影。円の中は、半透明の円が二重に暗くならないように抜く
   SIDES.forEach(([cx], i) => {
     const hoop = (r, y) => `M${cx - r},${y}a${r},${r} 0 1 0 ${r * 2},0a${r},${r} 0 1 0 ${-r * 2},0Z`;
@@ -147,7 +144,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   // 地図を背景にしたときに、円の下に敷く半透明の黒
   const plates = SIDES.map(([cx], i) => { const n = S('circle', { cx, cy: Y, r: OUT + 13, class: 'dials-plate' }); sides[i].append(n); return n; });
   leftSide.append(left);
-  node.append(DEFS(S), floor, ...sides);
+  node.append(DEFS(S), ...sides);
 
   // ---- 左の外側: エンジン回転数 ----
   into = left;
@@ -221,7 +218,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     reach.setAttribute('aria-label', `航続可能距離 ${raw ?? '不明'}${raw == null ? '' : 'km'}`);
   });
 
-  // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の真ん中にシステム燃費とEV比率 ----
+  // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の真ん中にEV比率とシステム燃費 ----
   const fact = (id, x, y, label, unit) => {
     const box = S('g', { role: 'img' }), n = S('text', { x, y, class: 'mid dials-fact' }), value = S('tspan', {}, '--');
     n.append(value, S('tspan', { dx: 2, class: 'dials-reach-unit' }, unit));
@@ -234,8 +231,8 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   };
   fact('engineEconomy', RIGHT, ROW + 40, 'エンジン燃費', 'km/L');
   into = leftSide;
-  fact('systemEconomy', LEFT, Y - 16, 'システム燃費', 'km/L');
-  fact('evShare', LEFT, Y + 26, 'EV比率', '%');
+  fact('systemEconomy', LEFT, Y + 19, 'システム燃費', 'km/L');
+  fact('evShare', LEFT, Y - 20, 'EV比率', '%');
   into = rightSide;
 
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
@@ -338,7 +335,6 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     for (const n of plates) n.style.opacity = m;
     for (const n of solids) n.style.opacity = mix(1, 0.4, m);
     odo.setAttribute('transform', `translate(0 ${((low + (OUT + 13 + CAST + CAST_DOWN) * SMALL - 437) * m).toFixed(1)})`); // 権利の表記のすぐ上
-    floor.style.opacity = 1 - m;
     node.classList.toggle('over-map', m > 0.5);
   };
   over(0);
