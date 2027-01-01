@@ -165,7 +165,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   add(S('path', { d: arc(LEFT, IN + 11, 0, 1), class: 'dials-rim thin' }), S('path', { d: arc(LEFT, IN, zero, 1), class: 'dials-track' }), S('path', { d: arc(LEFT, IN, 0, zero), class: 'dials-charge-track' }), charge, drive);
   for (let p = CHARGE + 4; p < 100; p += 4) spoke(LEFT, IN - 7, IN + 7, scale(p), 'dials-gap');
   tube(LEFT, IN, 'in');
-  for (const [p, r, past] of [[0, IN - 21, 0], [50, IN - 22, 0], [100, IN - 3, 0.07]]) { // 100 は、弧の終わりの先に置いて、中を広く使う
+  for (const [p, r, past] of [[0, IN - 21, 0], [50, IN - 22, 0], [100, IN - 1, 0.037]]) { // 100 は、弧の終わりの先に置いて、中を広く使う
     spoke(LEFT, IN + 8, IN - 12, scale(p), 'tick major');
     const a = ((scale(p) + past) * 2 - 1) * SWEEP * Math.PI / 180, x = LEFT + r * Math.sin(a), y = Y - r * Math.cos(a);
     text(x, y + 4, 'mid dials-mark', p);
