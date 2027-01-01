@@ -13,3 +13,4 @@
 .car.on-tail .tail, .car.on-brake .brake, .car.on-head .head, .car.on-high .high, .car.on-back .back { opacity: 1; }
 .car.on-left .left, .car.on-right .right { animation: car-blink .7s steps(1) infinite; }
 @keyframes car-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+.car-mirror { fill: #2a3038; stroke: #6b7581; stroke-width: 4; stroke-linejoin: round; }

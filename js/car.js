@@ -64,13 +64,11 @@ const half = (id) => `<g id="${id}">
 </g>`;
 
 // 車体の上側（後ろから順に重ねると隠れるので、先に描く）
-const SHOULDER = both([[-322, 330, 60], [-350, 322, 250], [-360, 318, 700], [-360, 318, 1150], [-352, 320, 1450], [-332, 318, 1640], [-270, 314, 1790], [-130, 312, 1850]]);
-const CABIN = both([[-318, 300, 120], [-326, 300, 500], [-318, 300, 900], [-292, 270, 930], [-262, 180, 800], [-236, 150, 790], [-120, 142, 812]]);
-const CREASE = face([[-262, 318, 1150], [-226, 312, 1800], [-214, 312, 1800], [-250, 318, 1150]]); // ボンネットの折れ線
-// 実車より短くして、その先にフロントガラスとボンネットを見せる。純正メーターの自車と同じく、前へ細くしない
-const ROOF = both([[-196, 146, 192], [-226, 142, 300], [-238, 130, 480], [-234, 128, 590], [-212, 130, 635], [-110, 126, 655]]);
-const RAIL = face([[-205, 142, 230], [-226, 130, 480], [-222, 129, 595], [-213, 129, 595], [-216, 130, 480], [-196, 142, 230]]);
-const MIRROR = face([[-345, 292, 985], [-425, 300, 960], [-432, 268, 965], [-405, 250, 975], [-350, 262, 990]]);
+const SHOULDER = both([[-322, 330, 60], [-350, 322, 250], [-360, 318, 700], [-362, 318, 1150], [-335, 325, 1340], [-280, 335, 1460], [-120, 340, 1490]]);
+const CABIN = both([[-318, 300, 120], [-326, 300, 500], [-322, 296, 900], [-306, 262, 1060], [-293, 150, 870], [-250, 136, 885]]);
+// 純正メーターの自車に合わせ、画面では前まで同じ幅に見せて、ボンネットを隠す
+const ROOF = both([[-218, 148, 192], [-235, 138, 300], [-256, 129, 600], [-270, 129, 810], [-262, 128, 850], [-236, 127, 872], [-110, 125, 888]]);
+const MIRROR = face([[-345, 292, 985], [-440, 300, 955], [-462, 278, 960], [-452, 250, 970], [-415, 240, 975], [-350, 262, 990]]);
 const FIN = `${face([[-9, 122, 300], [-3, 88, 290], [3, 88, 290], [9, 122, 300]])}`;
 const SHADOW = both([[-300, 695, -70], [-385, 695, 40], [-395, 695, 900], [-360, 695, 1750]]);
 
@@ -104,7 +102,7 @@ export function buildCar(svg, road = true) {
   const pair = light('tail', TAIL, 26) + light('back', BACK, 48) + light('brake', BRAKE, 60);
   const unlit = `<path d="${TAIL.join('')}" fill="#5d1519"/><path d="${BRAKE[0]}" fill="#34383e"/><path d="${BACK[0]}" fill="#7b848f"/>`;
   const html = `<defs>
-    <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#eef1f5"/><stop offset=".7" stop-color="#ced5dd"/><stop offset="1" stop-color="#98a2ae"/></linearGradient>
+    <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#eef1f5"/><stop offset=".66" stop-color="#c2cad3"/><stop offset="1" stop-color="#6f7985"/></linearGradient>
     <linearGradient id="car-side" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#aab3be"/><stop offset="1" stop-color="#e6eaef"/></linearGradient>
     <linearGradient id="car-roof" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d5dbe2"/><stop offset=".5" stop-color="#f6f8fa"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <linearGradient id="car-glass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#20262d"/><stop offset="1" stop-color="#515c69"/></linearGradient>
@@ -118,11 +116,9 @@ export function buildCar(svg, road = true) {
   <ellipse class="car-light high" cx="0" cy="${road ? -755 : -780}" rx="${road ? 880 : 500}" ry="${road ? 210 : 180}" fill="url(#car-high)"/>
   <path d="${SHADOW}" fill="#030304" opacity=".8" stroke="#030304" stroke-width="30" stroke-opacity=".5" stroke-linejoin="round"/>
   <path d="${SHOULDER}" fill="url(#car-side)"/>
-  <path d="${CREASE}" fill="#8d98a5"/>${mirror(`<path d="${CREASE}" fill="#8d98a5"/>`)}
-  <path d="${MIRROR}" fill="#c3cad2"/>${mirror(`<path d="${MIRROR}" fill="#c3cad2"/>`)}
+  <path d="${MIRROR}" class="car-mirror"/>${mirror(`<path d="${MIRROR}" class="car-mirror"/>`)}
   <path d="${CABIN}" fill="#1b2027" stroke="#0d0f12" stroke-width="4"/>
   <path d="${ROOF}" fill="url(#car-roof)"/>
-  <path d="${RAIL}" fill="#aeb7c1"/>${mirror(`<path d="${RAIL}" fill="#aeb7c1"/>`)}
   ${half(id)}<use href="#${id}" transform="scale(-1 1)"/>
   ${p('M610,143.5H632V198H610Z', 'fill="#0b0d10"')}${p('M610,197H632V287H610Z', 'fill="url(#car-glass)"')}
   <path d="${FIN}" fill="#59626d"/>
