@@ -1,6 +1,4 @@
-// 後ろ斜め上から見た白いZR-Vと、流れるドットの路面（SVG）。
-// 真後ろの写真から測った形（x: 横、y: 高さ）に奥行き z を加え、カメラを通して描く。
-// 長さの単位は写真の1px（約2.6mm）。中心線は x=621、地面は y=695
+// 後ろ斜め上から見た白いZR-Vと、流れるドットの路面（SVG）。原点は、車の中心線とタイヤの接地面の交わるところ
 const VIEW = '-968 -968 1936 1020';
 const TILT = Math.PI / 6; // 見下ろす角度
 const DIST = 2600; // カメラまでの距離
@@ -12,81 +10,70 @@ export function project(X, h, z) {
   return [X * k, -(h * COS + z * SIN) * k, k];
 }
 
-// 車の後ろ側の面が、高さごとにどれだけ前へ傾いているか
-const PROFILE = [[100, 360], [113, 330], [143, 195], [155, 185], [197, 150], [290, 60], [322, 38], [365, 18], [392, 26], [450, 26], [524, 14], [530, 0], [600, 0], [648, 25], [695, 60]];
-export function rearDepth(x, y) {
-  let i = PROFILE.findIndex(([py]) => py >= y);
-  if (i < 0) i = PROFILE.length - 1;
-  const [y1, z1] = PROFILE[i], [y0, z0] = PROFILE[Math.max(0, i - 1)];
-  const base = y1 === y0 ? z1 : z0 + ((z1 - z0) * (y - y0)) / (y1 - y0);
-  return base + (Math.max(0, Math.abs(x - 621) - 250) / 100) ** 2 * 90; // 角の丸み
-}
-
-const num = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-// 写真の座標で書いた線（M L H V Q Z）を立体に置き直す
-function rear(d, depth = rearDepth) {
+// 車の形。メーカーの公式サイトにある、後ろ斜め上からの画像を見て線を起こした（x: 横、y: 下向き）。左半分だけを書き、右は折り返す
+const MID = 458, GROUND = 1066, SIZE = 2.2; // 車の中心線、タイヤの接地面、VIEW の長さへの倍率
+// 中心線の上で始まり中心線の上で終わる線（M L H V Q）に、折り返した右半分をつないで1つの面にする。2枚に分けると、真ん中に継ぎ目が見える
+const closed = (d) => {
+  const steps = [];
   let x = 0, y = 0;
-  const at = (px, py) => num(project(px - 621, 695 - py, depth(px, py)));
-  return d.replace(/([MLHVQZ])([^MLHVQZ]*)/g, (_, c, args) => {
-    const n = (args.match(/-?[\d.]+/g) ?? []).map(Number);
-    if (c === 'Z') return 'Z';
-    if (c === 'H') { x = n[0]; return `L${at(x, y)}`; }
-    if (c === 'V') { y = n[0]; return `L${at(x, y)}`; }
-    const pts = [];
-    for (let i = 0; i < n.length; i += 2) { [x, y] = [n[i], n[i + 1]]; pts.push(at(x, y)); }
-    return c + pts.join(' ');
-  });
-}
-const box = (x, y, w, h) => `M${x},${y}H${x + w}V${y + h}H${x}Z`;
-// [X, y, z] の点を結んだ面
-const face = (pts) => `M${pts.map(([X, y, z]) => num(project(X, 695 - y, z))).join('L')}Z`;
-const both = (pts) => face([...pts, ...pts.map(([X, y, z]) => [-X, y, z]).reverse()]);
+  for (const [, c, args] of d.matchAll(/([MLHVQ])([^MLHVQ]*)/g)) {
+    const n = args.match(/-?[\d.]+/g).map(Number), from = [x, y];
+    if (c === 'H') [x] = n; else if (c === 'V') [y] = n; else [x, y] = n.slice(-2);
+    if (c !== 'M') steps.push({ from, bend: c === 'Q' ? n.slice(0, 2) : null });
+  }
+  const right = ([px, py]) => `${MID * 2 - px},${py}`;
+  return `${d}${steps.reverse().map(({ from, bend }) => (bend ? `Q${right(bend)} ${right(from)}` : `L${right(from)}`)).join('')}Z`;
+};
+const shape = (d, fill, more = '') => `<path d="${d}" fill="${fill}"${more}/>`;
+const twin = (d) => `<g>${d}</g><g transform="translate(${MID * 2} 0) scale(-1 1)">${d}</g>`; // 左右に1つずつ
+const seam = (d) => `<path d="${d}" class="car-seam"/>`;
+const SHADOW = 'M296,1040Q298,1070 325,1076Q380,1086 458,1086Q536,1086 591,1076Q618,1070 620,1040Z';
+const BODY = [
+  twin(shape('M299,985L300,1050Q302,1064 310,1067H332Q341,1065 342,1050V1010Z', '#0a0b0d')), // タイヤ
+  shape(closed('M458,1036H320L340,1057H458'), '#15171a'),
+  // ミラー
+  twin(shape('M299,801Q300,796 310,794Q322,791 327,793Q331,797 331.5,811L337,815L331,820L329,825L323,813.5H304Q298,811 299,801Z', '#14181b', ' stroke="#56606b" stroke-width=".9"')),
+  twin(shape('M303,801Q305,797 312,795.5Q321,793.5 325,795Q327.5,799 328,811H304.5Q302,808 303,801Z', '#303a40')),
+  // 車体
+  shape(closed('M458,754Q400,755 368,760Q361,761 358,765Q351,780 346,794Q336,809 326,822Q322,838 318,850Q309,872 305,885Q299,905 298,945L299,990Q301,1006 304,1015Q306,1027 313,1036Q321,1044 331,1050L345,1040H458'), 'url(#car-body)'),
+  twin(shape('M340,804L326,822Q322,838 318,850Q309,872 305,885Q299,905 298,945L299,990Q301,1006 304,1015L311,1018Q306,975 309,938L308,915Q309,902 315,899L327,874L324,868Q327,840 337,812Z', '#8e98a4', ' opacity=".42"')),
+  twin(shape('M356,770Q352,778 349,788Q345,800 337,812Q331,827 328,845Q325,858 324,868L326,874Q332,861 337,849Q345,833 349,817Q352,800 356,770Z', '#090b0e')),
+  // 屋根
+  shape(closed('M458,754Q400,755 368,760L367,773Q385,766 458,764'), '#b9c1ca', ' opacity=".75"'),
+  twin(shape('M367,760Q361,761 358,765L356,778Q353,800 350,817Q346,832 340,845L350,838Q356,824 361,820L369,816Q366,790 367,760Z', '#9aa4af', ' opacity=".38"')),
+  twin(seam('M367,761Q365,780 366,794L369,815M350,839Q355,826 361,820Q366,816 380,814Q420,811 458,811')),
+  // 後ろの窓
+  shape(closed('M458,830.5Q395,831 366,836Q357,838 351,840Q345,858 342,870Q339,880 337,889Q352,895 375,898.5Q410,903 458,903'), 'url(#car-glass)'),
+  twin('<path d="M337,890.5Q352,896 375,899.7Q410,904.3 458,904.3" fill="none" stroke="#fff" stroke-width="1.4"/>'),
+  // 荷室のドアの面
+  shape(closed('M458,921L402,922Q360,915 337,912V894Q352,898 375,901.5Q410,906 458,906'), '#98a2ad', ' opacity=".5"'),
+  twin(seam('M337,891V912M339,945Q341,962 345,980L350,999M409,935.5H458')),
+  twin(shape('M409,936H366Q356,940 348,944Q352,958 362,962Q368,963 372,960Q394,951 409,936Z', '#a4adb7', ' opacity=".4"')),
+  twin(shape('M409,936H391Q385,948 371,960Q396,951 409,936Z', '#707a86', ' opacity=".55"')),
+  shape(closed('M458,999H326Q314,1000 311,1018L304,1015Q299,1000 299,979Q340,984 400,985L458,986'), '#8f99a4', ' opacity=".55"'),
+  // バンパー
+  twin(seam('M311,1018Q314,1000 326,999.5H458')),
+  shape(closed('M458,1036H385Q372,1031 345,1029Q325,1027 316,1038L313,1036Q306,1027 304,1015L311,1018Q325,1012 400,1013.5L458,1014'), '#87919c', ' opacity=".6"'),
+  twin('<rect x="353.5" y="1004.5" width="36.5" height="3.6" rx="1.8" fill="#8d1518"/>'),
+  shape(closed('M458,1037.5H392Q380,1037 372,1034Q345,1031.5 331,1032.5Q321,1034 319,1042L331,1050V1043Q334,1038 345,1038.5Q370,1040 385,1041.5H458'), 'url(#car-metal)'),
+  twin(shape('M342,1040.5L361,1041.5Q366,1042 365.5,1045L364,1050Q363,1053 358,1053L342,1052Q333,1051 331.5,1047Q332,1041 342,1040.5Z', '#07080a', ' stroke="#dfe4e9" stroke-width="1.8"')),
+  // ランプの枠とレンズ
+  twin(shape('M315,900Q310,901 309,912Q307,925 310,932Q313,940 325,942Q335,944 343,945Q350,943 366,936.5Q385,935 410,935L403,924Q360,916 338,913Q327,910 319.5,907L317,914L314,912Q314,905 315,900Z', '#14161a')),
+  twin(shape('M318,912Q327,914 338,916L401,926L406,932.5L366,932Q350,935 342,938Q325,936 319,928Z', '#4a525b')),
+].join('');
 
-const p = (d, attrs) => `<path d="${rear(d)}" ${attrs}/>`;
-const half = (id) => `<g id="${id}">
-  <path d="${rear('M273,540H352V682Q350,696 336,696H300Q281,694 277,664Z', () => 90)}" fill="#2b2f36"/>
-  ${p('M622,113Q500,111 440,121Q412,127 396,160L350,246Q330,284 303,308Q286,332 281,362Q268,400 267,450Q266,490 268,528L284,590Q296,634 318,646H622Z', 'fill="url(#car-body)"')}
-  ${p('M270,394Q264,450 268,528L284,590Q296,634 318,646L330,640Q300,600 294,530Q288,450 300,386Z', 'fill="#7f8a97" opacity=".5"')}
-  ${p('M622,143Q490,143 432,158Q408,164 394,190L352,277Q470,295 622,295Z', 'fill="#0b0d10"')}
-  ${p('M622,197Q520,196 452,205Q424,198 404,212L362,272Q480,287 622,287Z', 'fill="url(#car-glass)"')}
-  ${p('M344,280V322L352,392L372,524H622', 'class="car-seam"')}
-  ${p('M518,363Q506,384 540,444H622V363Z', 'fill="#8f99a5" opacity=".4"')}
-  ${p('M474,370Q440,392 430,424Q436,434 456,420Q500,392 518,366Z', 'fill="#8f99a5" opacity=".55"')}
-  ${p('M352,478Q480,492 622,490V524H372Z', 'fill="#aab3bd" opacity=".55"')}
-  ${p('M288,560Q292,532 330,529L622,527', 'class="car-seam"')}
-  ${p('M300,590Q440,604 622,604V624H430L400,611H322Z', 'fill="#9da7b2" opacity=".6"')}
-  ${p('M308,628Q312,610 334,610H396L432,618H622V648H430L410,656H330Q310,648 308,628Z', 'fill="url(#car-metal)"')}
-  ${p(box(334, 627, 72, 27), 'fill="#0c0d0f" stroke="#e9edf1" stroke-width="6" stroke-linejoin="round"')}
-  ${p(box(378, 536, 92, 11), 'fill="#8d1518"')}
-  ${p('M303,309L341,321L346,390L299,382Q284,370 284,352Q288,326 303,309Z', 'fill="#1a1c20"')}
-  ${p('M344,322L500,338L518,362L438,367Q402,368 380,383L351,391Z', 'fill="#1a1c20"')}
-  ${p('M345,325L498,340L506,350L420,350L349,356Z', 'fill="#59616b" opacity=".6"')}
-</g>`;
-
-// 車体の上側（後ろから順に重ねると隠れるので、先に描く）
-const SHOULDER = both([[-322, 330, 60], [-350, 322, 250], [-360, 318, 700], [-362, 318, 1150], [-335, 325, 1340], [-280, 335, 1460], [-120, 340, 1490]]);
-const CABIN = both([[-318, 300, 120], [-326, 300, 500], [-322, 296, 900], [-306, 262, 1060], [-293, 150, 870], [-250, 136, 885]]);
-// 純正メーターの自車に合わせ、画面では前まで同じ幅に見せて、ボンネットを隠す
-const ROOF = both([[-218, 148, 192], [-235, 138, 300], [-256, 129, 600], [-270, 129, 810], [-262, 128, 850], [-236, 127, 872], [-110, 125, 888]]);
-const MIRROR = face([[-345, 292, 985], [-440, 300, 955], [-462, 278, 960], [-452, 250, 970], [-415, 240, 975], [-350, 262, 990]]);
-const FIN = `${face([[-9, 122, 300], [-3, 88, 290], [3, 88, 290], [9, 122, 300]])}`;
-const SHADOW = both([[-300, 695, -70], [-385, 695, 40], [-395, 695, 900], [-360, 695, 1750]]);
-
-// 点灯する部分の形。実車の点灯写真に合わせてある
-const TAIL = [
-  'M296,324L301,325Q301,350 309,354L340,359V371L303,368Q293,364 292,350Z', // 外側のL字
-  'M348,367L357,365L391,356L401,354H473L476,361L402,363L392,366L359,378L349,379Z', // 内側へ伸びる線
-].map((d) => rear(d));
-const BRAKE = [rear('M296,372L339,376L343,387L301,381Z')]; // 外側ランプの一番下の列
-const BRAKE_CELLS = rear('M302,375.5L309,376.2M314,377L320,377.8M324,378.4L330,379.4M333,380L338,382');
-const TURN = [rear('M301,313L338,322.5L338.5,328L300,319Z')]; // 外側ランプの上端
-const BACK = [rear('M434,340L468,342.5L469,348L436,346Z')]; // 内側ランプの上（バックランプ）
-const TOP = [rear('M570,149H672V156H570Z')]; // 屋根の下のブレーキランプ
+// 点灯する部分の形
+const TAIL = ['M314.5,915L318.5,917Q319,927 326,931.5Q332,934.5 342,934Q350,933.5 360,930Q375,929.5 394,930.8V933.8L366,934Q352,938 342,938.5Q327,938 320,932.5Q314.5,926 314.5,915Z'];
+const BRAKE = ['M316,932Q325,939 337,940.3V943.6Q326,942 319,939.2Q314,936.5 312.5,931Z']; // 外側ランプの一番下の列
+const BRAKE_CELLS = 'M316.5,935L319,937M322.5,938.8L325.5,939.8M329.5,940.8L333.5,941.6';
+const TURN = ['M319.5,908.5L336,913.5V917L318.5,913Z']; // 外側ランプの上端
+const BACK = ['M366,921.5L392,925.5V928.8L367,925.5Z']; // 内側ランプの上（バックランプ）
+const TOP = ['M432,832.5H484V835.6H432Z']; // 屋根の下のブレーキランプ
 // 太さの違う薄い線を重ねて、にじむ光にする
 const light = (cls, shapes, reach) => `<g class="car-light ${cls}">${
-  Array.from({ length: 7 }, (_, i) => shapes.map((d) => `<path d="${d}" class="halo" stroke-width="${(reach * (7 - i)) / 7}"/>`).join('')).join('')
+  Array.from({ length: 7 }, (_, i) => shapes.map((d) => `<path d="${d}" class="halo" stroke-width="${((reach * (7 - i)) / 7 / SIZE).toFixed(1)}"/>`).join('')).join('')
 }${shapes.map((d) => `<path d="${d}" class="core"/>`).join('')}${shapes === BRAKE ? `<path d="${BRAKE_CELLS}" class="cells"/>` : ''}</g>`;
-const mirror = (inner) => `<g transform="scale(-1 1)">${inner}</g>`;
+const mirror = (inner) => `<g transform="translate(${MID * 2} 0) scale(-1 1)">${inner}</g>`;
 
 // 路面のドット。1列を「長さ0の点線」1本で描くので、動かしても軽い
 const GAP_X = 118, GAP_Z = 115, ROWS = 42, NEAR = -170;
@@ -100,36 +87,29 @@ export function buildCar(svg, road = true) {
   svg.classList.add('car');
   const id = `car-half-${Math.random().toString(36).slice(2, 8)}`;
   const pair = light('tail', TAIL, 26) + light('back', BACK, 48) + light('brake', BRAKE, 60);
-  const unlit = `<path d="${TAIL.join('')}" fill="#5d1519"/><path d="${BRAKE[0]}" fill="#34383e"/><path d="${BACK[0]}" fill="#7b848f"/>`;
+  const unlit = `<path d="${TAIL.join('')}" fill="#7a1a20"/><path d="${BRAKE[0]}" fill="#34383e"/><path d="${BACK[0]}" fill="#7b848f"/>`;
   const html = `<defs>
-    <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#eef1f5"/><stop offset=".66" stop-color="#c2cad3"/><stop offset="1" stop-color="#6f7985"/></linearGradient>
-    <linearGradient id="car-side" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#aab3be"/><stop offset="1" stop-color="#e6eaef"/></linearGradient>
-    <linearGradient id="car-roof" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d5dbe2"/><stop offset=".5" stop-color="#f6f8fa"/><stop offset="1" stop-color="#fff"/></linearGradient>
-    <linearGradient id="car-glass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#20262d"/><stop offset="1" stop-color="#515c69"/></linearGradient>
+    <linearGradient id="car-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#f3f5f8"/><stop offset="1" stop-color="#c3cad2"/></linearGradient>
+    <linearGradient id="car-glass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#07090b"/><stop offset=".55" stop-color="#12161b"/><stop offset="1" stop-color="#2a323b"/></linearGradient>
     <linearGradient id="car-metal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c9d0d7"/><stop offset="1" stop-color="#6d757f"/></linearGradient>
     <linearGradient id="car-dots" gradientUnits="userSpaceOnUse" x1="-968" x2="968" y1="0" y2="0"><stop offset="0" stop-color="#cfd3da" stop-opacity="0"/><stop offset=".25" stop-color="#cfd3da"/><stop offset=".75" stop-color="#cfd3da"/><stop offset="1" stop-color="#cfd3da" stop-opacity="0"/></linearGradient>
     <radialGradient id="car-beam"><stop offset="0" stop-color="#fff6ea" stop-opacity=".95"/><stop offset=".45" stop-color="#fff1e2" stop-opacity=".6"/><stop offset="1" stop-color="#fff1e2" stop-opacity="0"/></radialGradient>
     <radialGradient id="car-high"><stop offset="0" stop-color="#e2eeff"/><stop offset=".5" stop-color="#a9cdff" stop-opacity=".6"/><stop offset="1" stop-color="#7fb4ff" stop-opacity="0"/></radialGradient>
   </defs>
   <g class="car-road"></g>
-  <ellipse class="car-light head" cx="0" cy="${road ? -690 : -770}" rx="${road ? 740 : 430}" ry="${road ? 200 : 170}" fill="url(#car-beam)"/>
-  <ellipse class="car-light high" cx="0" cy="${road ? -755 : -780}" rx="${road ? 880 : 500}" ry="${road ? 210 : 180}" fill="url(#car-high)"/>
-  <path d="${SHADOW}" fill="#030304" opacity=".8" stroke="#030304" stroke-width="30" stroke-opacity=".5" stroke-linejoin="round"/>
-  <path d="${SHOULDER}" fill="url(#car-side)"/>
-  <path d="${MIRROR}" class="car-mirror"/>${mirror(`<path d="${MIRROR}" class="car-mirror"/>`)}
-  <path d="${CABIN}" fill="#1b2027" stroke="#0d0f12" stroke-width="4"/>
-  <path d="${ROOF}" fill="url(#car-roof)"/>
-  ${half(id)}<use href="#${id}" transform="scale(-1 1)"/>
-  ${p('M610,143.5H632V198H610Z', 'fill="#0b0d10"')}${p('M610,197H632V287H610Z', 'fill="url(#car-glass)"')}
-  <path d="${FIN}" fill="#59626d"/>
-  ${p('M628,266Q640,262 700,265L802,276L800,280L700,277L650,284H630Q624,276 628,266Z', 'fill="#050607"')}
-  ${p('M602,304H640L636,329H606Z', 'fill="#c3cad2" stroke="#7d8793" stroke-width="3"')}
-  ${p(box(552, 379, 138, 70), 'fill="#f7f8f9" stroke="#77818d" stroke-width="3"')}
-  ${p('M552,152H690', 'stroke="#5a1113" stroke-width="8"')}
+  <ellipse class="car-light head" cx="0" cy="${road ? -610 : -670}" rx="${road ? 740 : 430}" ry="${road ? 200 : 170}" fill="url(#car-beam)"/>
+  <ellipse class="car-light high" cx="0" cy="${road ? -660 : -690}" rx="${road ? 880 : 500}" ry="${road ? 210 : 180}" fill="url(#car-high)"/>
+  <g transform="scale(${SIZE}) translate(${-MID} ${-GROUND})">
+  <path d="${SHADOW}" fill="#030304" opacity=".8" stroke="#030304" stroke-width="12" stroke-opacity=".4" stroke-linejoin="round"/>
+  ${BODY}
+  <path d="M455,801.5L456.8,795Q458,792 459.2,795L461,801.5Z" fill="#6f7883"/>
+  <rect x="449.5" y="909" width="17" height="11.5" rx="3" class="car-seam"/><path d="M453.5,910.5L454.8,919M462.5,910.5L461.2,919M454.3,915.5H461.7" stroke="#39414a" stroke-width="1.8" fill="none"/>
+  <rect x="427" y="939" width="62" height="30" rx="1.5" fill="#f4f6f8" stroke="#7d8793" stroke-width="1.2"/>
   ${unlit}${mirror(unlit)}${pair}${mirror(pair)}${light('brake', TOP, 46)}
-  ${light('left', TURN, 60)}${mirror(light('right', TURN, 60))}`;
+  ${light('left', TURN, 60)}${mirror(light('right', TURN, 60))}
+  </g>`;
   // 2台目を置いても、隠れているほうの色を参照しないように、名前を分ける
-  svg.innerHTML = html.replace(/(id="|url\(#)car-(body|side|roof|glass|metal|beam|high)\b/g, `$1${id}-$2`);
+  svg.innerHTML = html.replace(/(id="|url\(#)car-(body|glass|metal|beam|high)\b/g, `$1${id}-$2`);
 
   const ground = svg.querySelector('.car-road');
   const rows = Array.from({ length: road ? ROWS : 0 }, () => {

@@ -1,11 +1,11 @@
 .car-road path { fill: none; stroke: url(#car-dots); stroke-linecap: round; }
-.car-seam { fill: none; stroke: #6f7986; stroke-width: 3; }
+.car-seam { fill: none; stroke: #7d8793; stroke-width: 1; }
 .car-light { opacity: 0; transition: opacity .12s linear; }
 .car-light .halo { fill: none; stroke-linejoin: round; stroke-opacity: .09; }
 .tail .halo, .brake .halo { stroke: #ff1a1a; }
 .tail .core { fill: #ff2436; }
 .brake .core { fill: #ff2a12; }
-.brake .cells { fill: none; stroke: #ffc04a; stroke-width: 5; stroke-linecap: round; }
+.brake .cells { fill: none; stroke: #ffc04a; stroke-width: 2; stroke-linecap: round; }
 .left .halo, .right .halo { stroke: #ff8a00; }
 .left .core, .right .core { fill: #ffc933; }
 .back .halo { stroke: #fff; }
@@ -13,4 +13,3 @@
 .car.on-tail .tail, .car.on-brake .brake, .car.on-head .head, .car.on-high .high, .car.on-back .back { opacity: 1; }
 .car.on-left .left, .car.on-right .right { animation: car-blink .7s steps(1) infinite; }
 @keyframes car-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
-.car-mirror { fill: #2a3038; stroke: #6b7581; stroke-width: 4; stroke-linejoin: round; }
