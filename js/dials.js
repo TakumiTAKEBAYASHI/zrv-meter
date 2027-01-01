@@ -3,6 +3,7 @@ import { RANGE_NAMES } from './pids.js';
 import { WEATHER_ICONS, WEATHER_NAMES } from './weather.js';
 
 const Y = 236, LEFT = 226, RIGHT = 774, OUT = 192, IN = 90, HUB = 106, SWEEP = 135; // HUB: 針が消えきるところ。真上から左右に135度ずつ
+const CORE = 52; // 左の内側の円の、白い針が消えきるところ。中の数字に重ねない
 const CHARGE = -40; // 内側の円の、充電側の端（%）
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -48,6 +49,7 @@ const DEFS = (S) => {
   gradient('linearGradient', 'dials-power', { x1: LEFT - IN, x2: LEFT + IN, y1: 0, y2: 0 }, [[0, '#1565ff'], [0.55, '#27b4ff'], [1, '#c9f4ff']]);
   gradient('linearGradient', 'dials-hand', { x1: 0, x2: 0, y1: Y - OUT, y2: Y - HUB }, [[0, '#ffe629'], [0.4, '#ffe629'], [0.7, '#ffe629', 0.45], [1, '#ffe629', 0]]);
   gradient('linearGradient', 'dials-hand-shade', { x1: 0, x2: 0, y1: Y - OUT, y2: Y - HUB }, [[0, '#000000', 0.6], [0.4, '#000000', 0.6], [1, '#000000', 0]]);
+  for (const [id, color] of [['dials-pointer', '#ffffff'], ['dials-pointer-shade', '#000000']]) gradient('linearGradient', id, { x1: 0, x2: 0, y1: Y - IN, y2: Y - CORE }, [[0, color], [0.45, color], [1, color, 0]]);
   // 陰影。光は上から当たっている想定。文字盤はくぼみ、枠と内側の円は盛り上がって見せる
   const across = (r) => ({ x1: 0, x2: 0, y1: Y - r, y2: Y + r });
   gradient('linearGradient', 'dials-bezel', across(OUT + 13), [[0, '#77849a'], [0.22, '#2b3440'], [0.6, '#10141a'], [0.88, '#1d242e'], [1, '#48546a']]);
@@ -171,11 +173,11 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     n.append(S('textPath', { href: `#${id}`, startOffset }, word));
   }
 
-  // 白い針。円の中心から弧まで。根元に飾りは付けない
+  // 白い針。円の中の数字に近づくと消えていく
   const pointerShade = S('g'), pointer = S('g');
-  for (const w of [3, 1.8]) pointerShade.append(S('rect', { x: LEFT - w, y: Y - IN - 5, width: w * 2, height: IN + 5, class: 'dials-pointer-shade' }));
+  for (const w of [3, 1.8]) pointerShade.append(S('rect', { x: LEFT - w, y: Y - IN - 5, width: w * 2, height: IN + 5 - CORE, class: 'dials-pointer-shade' }));
   for (const [w, cls] of [[3.4, 'dials-pointer-halo'], [2.3, 'dials-pointer-halo'], [1.2, 'dials-pointer']]) {
-    pointer.append(S('rect', { x: LEFT - w, y: Y - IN - 7, width: w * 2, height: IN + 7, class: cls }));
+    pointer.append(S('rect', { x: LEFT - w, y: Y - IN - 7, width: w * 2, height: IN + 7 - CORE, class: cls }));
   }
   add(pointerShade, pointer);
 
@@ -219,7 +221,7 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
     reach.setAttribute('aria-label', `航続可能距離 ${raw ?? '不明'}${raw == null ? '' : 'km'}`);
   });
 
-  // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の下にシステム燃費とEV比率 ----
+  // ---- 今回の走行の値。右: 航続可能距離の下にエンジンだけの燃費、左: 小さい円の真ん中にシステム燃費とEV比率 ----
   const fact = (id, x, y, label, unit) => {
     const box = S('g', { role: 'img' }), n = S('text', { x, y, class: 'mid dials-fact' }), value = S('tspan', {}, '--');
     n.append(value, S('tspan', { dx: 2, class: 'dials-reach-unit' }, unit));
@@ -232,8 +234,8 @@ export function buildDials(S, on, c, evMark, levelIcon, weather) {
   };
   fact('engineEconomy', RIGHT, ROW + 40, 'エンジン燃費', 'km/L');
   into = leftSide;
-  fact('systemEconomy', LEFT - 36, Y + 122, 'システム燃費', 'km/L');
-  fact('evShare', LEFT + 44, Y + 122, 'EV比率', '%');
+  fact('systemEconomy', LEFT, Y - 16, 'システム燃費', 'km/L');
+  fact('evShare', LEFT, Y + 26, 'EV比率', '%');
   into = rightSide;
 
   // ---- EVマーク（左の内側の弧が切れているところ）と、今のシフトレンジ（右の km/h の上） ----
